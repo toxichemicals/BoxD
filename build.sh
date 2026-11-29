@@ -1,5 +1,6 @@
 #!/bin/bash
-echo "warning this script is not being updated and is now considered deprecated this will run anyways in 10 secs (cry abt it)"
+# Why do you have to make me clean up after you, Cyber?
+echo "[!] Warning, this script is not being updated! It's now considered deprecated. The script will auto-continue to run in 10 seconds."
 sleep 10
 set -e
 

@@ -1,9 +1,7 @@
 #!/bin/bash
 set -e
 
-echo "[!] warning this will take a bit of time because its downloading kernel modules and will compile the os this will continue in 5 secs "
-sleep 5
-
+echo "[!] Warning, if you have not installed the kernel modules before, the download may take a while (~3 gb). This script will then continue to then compile the OS."
 read -p "[?] Run with QEMU? (y = QEMU, n = build ISO): " ans
 
 varurl='https://drive.usercontent.google.com/download?id=1uV118dbrWDvCm7_wlwjNoe5K174Ib80v&export=download&authuser=0&confirm=t&uuid=4aebb446-6549-4e5b-aa26-c3383fa6d0a6&at=AMrWOn2A_9VrQqCf-bgmkUBfHA8Q%3A1791116325640'
