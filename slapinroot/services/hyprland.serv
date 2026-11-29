@@ -3,7 +3,7 @@ shell=/bin/bash
 exec=[inline]
 waiton=seatd
 autorestart=false
-enabled=true
+enabled=false
 
 inline{
 mkdir -p /run/user/1000
