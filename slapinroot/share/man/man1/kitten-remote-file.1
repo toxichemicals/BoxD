@@ -1,0 +1,26 @@
+.TH "kitten-remote-file" "1" "Nov 23, 2026" "0.51.1" "kitten Manual"
+.SH Name
+kitten-remote-file \- Handle remote files
+.SH Usage
+.SY "kitten remote-file "
+.YS
+.SH Description
+Ask the user what to do with the remote file. For internal use by kitty, do not run it directly.
+.SH Options
+.TP
+.BI "--mode, -m" " [=ask]"
+Which mode to operate in.
+
+Choices: ask, edit
+.TP
+.BI "--path, -p" 
+Path to the remote file.
+.TP
+.BI "--hostname" 
+Hostname of the remote host.
+.TP
+.BI "--ssh-connection-data" 
+The data used to connect over ssh.
+.TP
+.BI "--help, -h" " [=no]"
+Show help for this command

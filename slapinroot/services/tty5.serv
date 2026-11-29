@@ -1,0 +1,4 @@
+# tty5 service configuration for BoxD
+exec=/bin/busybox getty 38400 tty5 linux
+enabled=y
+autorestart=y

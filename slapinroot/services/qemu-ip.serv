@@ -1,0 +1,27 @@
+# BoxedOS QEMU User-Mode Networking Service
+shell=/bin/bash
+exec=[inline]
+runner=root
+autorestart=false
+enabled=true
+
+inline{
+echo "[qemu-ip] Waiting for eth0 interface..."
+for i in $(seq 1 50); do
+    if [ -e /sys/class/net/eth0 ]; then
+        break
+    fi
+    sleep 0.1
+done
+
+if [ ! -e /sys/class/net/eth0 ]; then
+    echo "[qemu-ip] eth0 still not present after waiting"
+    exit 1
+fi
+
+echo "[qemu-ip] Configuring eth0 for QEMU user networking..."
+ip link set eth0 up
+ip addr add 10.0.2.15/24 dev eth0 2>/dev/null || true
+ip route add default via 10.0.2.2 dev eth0 2>/dev/null || true
+udhcpc -i eth0 2>/dev/null || true
+}

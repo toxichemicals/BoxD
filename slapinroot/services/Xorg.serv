@@ -1,0 +1,21 @@
+# BoxedOS Xorg Display Server Service
+shell=/bin/bash
+exec=[inline]
+runner=root
+autorestart=false
+enabled=true
+waiton=udev
+inline{
+echo "[Xorg] Preparing /dev/shm and /tmp/.X11-unix..."
+mkdir -p /dev/shm /tmp/.X11-unix /var/lib/xkb
+mountpoint -q /dev/shm || mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /dev/shm || true
+chmod 1777 /dev/shm /tmp/.X11-unix /var/lib/xkb
+
+if [ -f /etc/doas.conf ]; then
+    chown 0:0 /etc/doas.conf
+    chmod 0600 /etc/doas.conf
+fi
+
+echo "[Xorg] Starting Xorg on :0..."
+exec /usr/bin/Xorg :0 -nolisten tcp
+}

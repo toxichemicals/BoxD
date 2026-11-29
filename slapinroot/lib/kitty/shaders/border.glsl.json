@@ -1,0 +1,1 @@
+{"loose_uniforms": {"gamma_lut": "gamma_lut_0[0]", "background_opacity": "background_opacity_0"}, "uniform_structs": {"Colors": {"colors": "colors_0[0]"}}, "input_locations": {"rect": 0, "rect_color": 1}, "uniform_struct_names": {"Colors": "block_Colors_0"}, "fragment_inputs": {"0": "color_premul_0"}}

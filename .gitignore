@@ -5,7 +5,6 @@ BoxedOS/
 iso_build/
 slapinroot/lib/modules/
 BoxDModules.tar.gz
-slapinroot/
 *.tar.zst
 slapinroot/lib/modules/7.3.0-rc5/kernel/drivers/gpu/drm/amd/amdgpu/amdgpu.ko.zst
 slapinroot/usr/lib/libLLVM.so.23.1

@@ -1,0 +1,278 @@
+{
+  "bgimage": {
+    "input_locations": {},
+    "loose_uniforms": {
+      "background": "background_0",
+      "image": "image_0",
+      "positions": "positions_0",
+      "sizes": "sizes_0",
+      "tiled": "tiled_0"
+    },
+    "uniform_struct_names": {},
+    "uniform_structs": {}
+  },
+  "blit": {
+    "input_locations": {},
+    "loose_uniforms": {
+      "dest_rect": "dest_rect_0",
+      "image": "image_0",
+      "src_rect": "src_rect_0"
+    },
+    "uniform_struct_names": {},
+    "uniform_structs": {}
+  },
+  "border": {
+    "input_locations": {
+      "rect": 0,
+      "rect_color": 1
+    },
+    "loose_uniforms": {
+      "background_opacity": "background_opacity_0",
+      "gamma_lut": "gamma_lut_0[0]"
+    },
+    "uniform_struct_names": {
+      "Colors": "block_Colors_0"
+    },
+    "uniform_structs": {
+      "Colors": {
+        "colors": "colors_0[0]"
+      }
+    }
+  },
+  "cell": {
+    "input_locations": {
+      "colors": 0,
+      "is_selected": 2,
+      "sprite_idx": 1
+    },
+    "loose_uniforms": {
+      "draw_bg_bitfield": "draw_bg_bitfield_0",
+      "gamma_lut": "gamma_lut_0[0]",
+      "sprite_decorations_map": "sprite_decorations_map_0",
+      "sprites": "sprites_0",
+      "text_contrast": "text_contrast_0",
+      "text_gamma_adjustment": "text_gamma_adjustment_0"
+    },
+    "uniform_struct_names": {
+      "CellRenderData": "block_CellRenderData_0",
+      "ColorTable": "block_ColorTable_0"
+    },
+    "uniform_structs": {
+      "CellRenderData": {
+        "bg_colors0": "bg_colors0_0",
+        "bg_colors1": "bg_colors1_0",
+        "bg_colors2": "bg_colors2_0",
+        "bg_colors3": "bg_colors3_0",
+        "bg_colors4": "bg_colors4_0",
+        "bg_colors5": "bg_colors5_0",
+        "bg_colors6": "bg_colors6_0",
+        "bg_colors7": "bg_colors7_0",
+        "bg_opacities0": "bg_opacities0_0",
+        "bg_opacities1": "bg_opacities1_0",
+        "bg_opacities2": "bg_opacities2_0",
+        "bg_opacities3": "bg_opacities3_0",
+        "bg_opacities4": "bg_opacities4_0",
+        "bg_opacities5": "bg_opacities5_0",
+        "bg_opacities6": "bg_opacities6_0",
+        "bg_opacities7": "bg_opacities7_0",
+        "blink_opacity": "blink_opacity_0",
+        "cell_height": "cell_height_0",
+        "cell_width": "cell_width_0",
+        "columns": "columns_0",
+        "cursor_opacity": "cursor_opacity_0",
+        "cursor_shape": "cursor_shape_0",
+        "cursor_x1": "cursor_x1_0",
+        "cursor_x2": "cursor_x2_0",
+        "cursor_y1": "cursor_y1_0",
+        "cursor_y2": "cursor_y2_0",
+        "default_bg_lin": "default_bg_lin_0",
+        "default_fg": "default_fg_0",
+        "default_fg_lin": "default_fg_lin_0",
+        "dim_opacity": "dim_opacity_0",
+        "extra_cursor_bg": "extra_cursor_bg_0",
+        "extra_cursor_bg_lin": "extra_cursor_bg_lin_0",
+        "extra_cursor_fg": "extra_cursor_fg_0",
+        "extra_cursor_fg_lin": "extra_cursor_fg_lin_0",
+        "fg_override_threshold": "fg_override_threshold_0",
+        "highlight_bg_lin": "highlight_bg_lin_0",
+        "highlight_fg_lin": "highlight_fg_lin_0",
+        "inactive_text_alpha": "inactive_text_alpha_0",
+        "inverted": "inverted_0",
+        "lines": "lines_0",
+        "main_cursor_bg_lin": "main_cursor_bg_lin_0",
+        "main_cursor_fg_lin": "main_cursor_fg_lin_0",
+        "main_cursor_is_special": "main_cursor_is_special_0",
+        "row_offset": "row_offset_0",
+        "sprites_xnum": "sprites_xnum_0",
+        "sprites_ynum": "sprites_ynum_0",
+        "url_color_lin": "url_color_lin_0",
+        "url_style": "url_style_0",
+        "use_cell_bg_for_selection_fg": "use_cell_bg_for_selection_fg_0",
+        "use_cell_fg_for_selection_fg": "use_cell_fg_for_selection_fg_0",
+        "use_cell_for_selection_bg": "use_cell_for_selection_bg_0"
+      },
+      "ColorTable": {
+        "color_table": "color_table_0[0]"
+      }
+    }
+  },
+  "graphics": {
+    "input_locations": {},
+    "loose_uniforms": {
+      "amask_bg_premult": "amask_bg_premult_0",
+      "amask_fg": "amask_fg_0",
+      "dest_rect": "dest_rect_0",
+      "extra_alpha": "extra_alpha_0",
+      "image": "image_0",
+      "src_rect": "src_rect_0"
+    },
+    "uniform_struct_names": {},
+    "uniform_structs": {}
+  },
+  "indexed_graphics": {
+    "input_locations": {},
+    "loose_uniforms": {
+      "dest_rect": "dest_rect_0",
+      "extra_alpha": "extra_alpha_0",
+      "gamma_lut": "gamma_lut_0[0]",
+      "has_alpha": "has_alpha_0",
+      "image": "image_0",
+      "src_rect": "src_rect_0"
+    },
+    "uniform_struct_names": {
+      "ColorTable": "block_ColorTable_0"
+    },
+    "uniform_structs": {
+      "ColorTable": {
+        "color_table": "color_table_0[0]"
+      }
+    }
+  },
+  "padding": {
+    "input_locations": {
+      "colors": 0,
+      "is_selected": 2,
+      "sprite_idx": 1
+    },
+    "loose_uniforms": {
+      "across": "across_0",
+      "across2": "across2_0",
+      "along_clamp": "along_clamp_0",
+      "along_count": "along_count_0",
+      "along_start": "along_start_0",
+      "along_step": "along_step_0",
+      "base_instance": "base_instance_0",
+      "base_instance2": "base_instance2_0",
+      "gamma_lut": "gamma_lut_0[0]",
+      "instance_step": "instance_step_0",
+      "is_horizontal": "is_horizontal_0"
+    },
+    "uniform_struct_names": {
+      "CellRenderData": "block_CellRenderData_0",
+      "ColorTable": "block_ColorTable_0"
+    },
+    "uniform_structs": {
+      "CellRenderData": {
+        "bg_colors0": "bg_colors0_0",
+        "bg_colors1": "bg_colors1_0",
+        "bg_colors2": "bg_colors2_0",
+        "bg_colors3": "bg_colors3_0",
+        "bg_colors4": "bg_colors4_0",
+        "bg_colors5": "bg_colors5_0",
+        "bg_colors6": "bg_colors6_0",
+        "bg_colors7": "bg_colors7_0",
+        "bg_opacities0": "bg_opacities0_0",
+        "bg_opacities1": "bg_opacities1_0",
+        "bg_opacities2": "bg_opacities2_0",
+        "bg_opacities3": "bg_opacities3_0",
+        "bg_opacities4": "bg_opacities4_0",
+        "bg_opacities5": "bg_opacities5_0",
+        "bg_opacities6": "bg_opacities6_0",
+        "bg_opacities7": "bg_opacities7_0",
+        "blink_opacity": "blink_opacity_0",
+        "cell_height": "cell_height_0",
+        "cell_width": "cell_width_0",
+        "columns": "columns_0",
+        "cursor_opacity": "cursor_opacity_0",
+        "cursor_shape": "cursor_shape_0",
+        "cursor_x1": "cursor_x1_0",
+        "cursor_x2": "cursor_x2_0",
+        "cursor_y1": "cursor_y1_0",
+        "cursor_y2": "cursor_y2_0",
+        "default_bg_lin": "default_bg_lin_0",
+        "default_fg": "default_fg_0",
+        "default_fg_lin": "default_fg_lin_0",
+        "dim_opacity": "dim_opacity_0",
+        "extra_cursor_bg": "extra_cursor_bg_0",
+        "extra_cursor_bg_lin": "extra_cursor_bg_lin_0",
+        "extra_cursor_fg": "extra_cursor_fg_0",
+        "extra_cursor_fg_lin": "extra_cursor_fg_lin_0",
+        "fg_override_threshold": "fg_override_threshold_0",
+        "highlight_bg_lin": "highlight_bg_lin_0",
+        "highlight_fg_lin": "highlight_fg_lin_0",
+        "inactive_text_alpha": "inactive_text_alpha_0",
+        "inverted": "inverted_0",
+        "lines": "lines_0",
+        "main_cursor_bg_lin": "main_cursor_bg_lin_0",
+        "main_cursor_fg_lin": "main_cursor_fg_lin_0",
+        "main_cursor_is_special": "main_cursor_is_special_0",
+        "row_offset": "row_offset_0",
+        "sprites_xnum": "sprites_xnum_0",
+        "sprites_ynum": "sprites_ynum_0",
+        "url_color_lin": "url_color_lin_0",
+        "url_style": "url_style_0",
+        "use_cell_bg_for_selection_fg": "use_cell_bg_for_selection_fg_0",
+        "use_cell_fg_for_selection_fg": "use_cell_fg_for_selection_fg_0",
+        "use_cell_for_selection_bg": "use_cell_for_selection_bg_0"
+      },
+      "ColorTable": {
+        "color_table": "color_table_0[0]"
+      }
+    }
+  },
+  "rounded_rect": {
+    "input_locations": {},
+    "loose_uniforms": {
+      "background_color": "background_color_0",
+      "color": "color_0",
+      "outer_color": "outer_color_0",
+      "params": "params_0",
+      "rect": "rect_0"
+    },
+    "uniform_struct_names": {},
+    "uniform_structs": {}
+  },
+  "screenshot": {
+    "input_locations": {},
+    "loose_uniforms": {
+      "dest_rect": "dest_rect_0",
+      "image": "image_0",
+      "src_rect": "src_rect_0",
+      "src_size": "src_size_0"
+    },
+    "uniform_struct_names": {},
+    "uniform_structs": {}
+  },
+  "tint": {
+    "input_locations": {},
+    "loose_uniforms": {
+      "edges": "edges_0",
+      "tint_color": "tint_color_0"
+    },
+    "uniform_struct_names": {},
+    "uniform_structs": {}
+  },
+  "trail": {
+    "input_locations": {},
+    "loose_uniforms": {
+      "cursor_edge_x": "cursor_edge_x_0",
+      "cursor_edge_y": "cursor_edge_y_0",
+      "trail_color": "trail_color_0",
+      "trail_opacity": "trail_opacity_0",
+      "x_coords": "x_coords_0",
+      "y_coords": "y_coords_0"
+    },
+    "uniform_struct_names": {},
+    "uniform_structs": {}
+  }
+}
