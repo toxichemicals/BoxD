@@ -18,11 +18,10 @@ BoxD Linux is a new Linux distro featuring a base chain of it's own tools.
 * Fastfetch
 * Busybox
 * tapepack (package manager)
-* Probably other stuff I can't think of right now.
+* Doas -- a drop-in-replacement for sudo. You can still use the sudo command, but it may look different.
 
 # what will be added
 * adding more services for kernel modules
-* adding hyprland
 
 
 # Why should you, the user, choose this distro?
