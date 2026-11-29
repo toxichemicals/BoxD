@@ -45,7 +45,7 @@ I recommend you have a very fast SSD and a boatload of storage, because this pro
 * rsync
 * openssh
 * file
-^-- This is probably REALLY inaccurate, I forgot entirely about this, and I have no clue what I have added, removed, etc.. --t0x1ch3m1cals
+* ^-- This is probably REALLY inaccurate, I forgot entirely about this, and I have no clue what I have added, removed, etc.. --t0x1ch3m1cals
 
 
 # Contributors
