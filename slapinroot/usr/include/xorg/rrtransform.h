@@ -30,14 +30,32 @@ typedef struct _rrTransform RRTransformRec, *RRTransformPtr;
 
 struct _rrTransform {
     PictTransform transform;
-    struct pixman_f_transform f_transform;
-    struct pixman_f_transform f_inverse;
+    struct pict_f_transform f_transform;
+    struct pict_f_transform f_inverse;
     PictFilterPtr filter;
     xFixed *params;
     int nparams;
     int width;
     int height;
 };
+
+extern _X_EXPORT void
+ RRTransformInit(RRTransformPtr transform);
+
+extern _X_EXPORT void
+ RRTransformFini(RRTransformPtr transform);
+
+extern _X_EXPORT Bool
+ RRTransformEqual(RRTransformPtr a, RRTransformPtr b);
+
+extern _X_EXPORT Bool
+
+RRTransformSetFilter(RRTransformPtr dst,
+                     PictFilterPtr filter,
+                     xFixed * params, int nparams, int width, int height);
+
+extern _X_EXPORT Bool
+ RRTransformCopy(RRTransformPtr dst, RRTransformPtr src);
 
 /*
  * Compute the complete transformation matrix including
@@ -55,7 +73,7 @@ RRTransformCompute(int x,
                    Rotation rotation,
                    RRTransformPtr rr_transform,
                    PictTransformPtr transform,
-                   struct pixman_f_transform *f_transform,
-                   struct pixman_f_transform *f_inverse);
+                   struct pict_f_transform *f_transform,
+                   struct pict_f_transform *f_inverse);
 
 #endif                          /* _RRTRANSFORM_H_ */

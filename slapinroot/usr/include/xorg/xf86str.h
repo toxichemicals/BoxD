@@ -34,7 +34,6 @@
 #ifndef _XF86STR_H
 #define _XF86STR_H
 
-#include "xlibre_ptrtypes.h"
 #include "misc.h"
 #include "input.h"
 #include "scrnintstr.h"
@@ -161,6 +160,7 @@ typedef struct x_ClockRange {
  * FALSE. pointer can be used to pass arguments to the function or
  * to return data to the caller.
  */
+typedef struct _ScrnInfoRec *ScrnInfoPtr;
 
 /* do not change order */
 typedef enum {
@@ -199,7 +199,7 @@ typedef struct {
 #define HW_IO 1
 #define HW_MMIO 2
 #define HW_SKIP_CONSOLE 4
-#define NEED_IO_ENABLED(x) ((x) & HW_IO)
+#define NEED_IO_ENABLED(x) (x & HW_IO)
 
 typedef CARD32 xorgHWFlags;
 
@@ -249,7 +249,7 @@ typedef struct _DriverRec {
  */
 
 /* Tolerate prior #include <linux/input.h> */
-#if defined(__linux__) || defined(__FreeBSD__)
+#if defined(__linux__)
 #undef BUS_NONE
 #undef BUS_PCI
 #undef BUS_SBUS
@@ -564,7 +564,8 @@ typedef void xf86ModeSetProc(ScrnInfoPtr);
  * There is one of these for each screen, and it holds all the screen-specific
  * information.  Note: No fields are to be dependent on compile-time defines.
  */
-struct _ScrnInfoRec {
+
+typedef struct _ScrnInfoRec {
     int driverVersion;
     const char *driverName;     /* canonical name used in */
     /* the config file */
@@ -690,7 +691,7 @@ struct _ScrnInfoRec {
     int reservedInt[NUM_RESERVED_INTS];
     void *reservedPtr[NUM_RESERVED_POINTERS];
     funcPointer reservedFuncs[NUM_RESERVED_FUNCS];
-};
+} ScrnInfoRec;
 
 typedef struct {
     Bool (*OpenFramebuffer) (ScrnInfoPtr pScrn,
@@ -760,5 +761,15 @@ typedef void (*InputHandlerProc) (int fd, void *data);
 /* Values of xf86Info.mouseFlags */
 #define MF_CLEAR_DTR       1
 #define MF_CLEAR_RTS       2
+
+/* Action Events */
+typedef enum {
+    ACTION_TERMINATE = 0,       /* Terminate Server */
+    ACTION_NEXT_MODE = 10,      /* Switch to next video mode */
+    ACTION_PREV_MODE,
+    ACTION_SWITCHSCREEN = 100,  /* VT switch */
+    ACTION_SWITCHSCREEN_NEXT,
+    ACTION_SWITCHSCREEN_PREV,
+} ActionEvent;
 
 #endif                          /* _XF86STR_H */

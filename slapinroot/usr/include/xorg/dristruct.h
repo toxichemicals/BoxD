@@ -34,8 +34,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifndef DRI_STRUCT_H
 #define DRI_STRUCT_H
 
-#include "dri.h"
-#include "sarea.h"
 #include "xf86drm.h"
 #include "xf86Crtc.h"
 
@@ -60,8 +58,12 @@ struct _DRIContextPrivRec {
     void **pContextStore;
 };
 
+#define DRI_SCREEN_PRIV(pScreen) ((DRIScreenPrivPtr) \
+    (dixPrivateKeyRegistered(DRIScreenPrivKey) ?			\
+     dixLookupPrivate(&(pScreen)->devPrivates, DRIScreenPrivKey) : NULL))
+
 #define DRI_SCREEN_PRIV_FROM_INDEX(screenIndex) ((DRIScreenPrivPtr) \
-    dixLookupPrivate(&screenInfo.screens[(screenIndex)]->devPrivates, \
+    dixLookupPrivate(&screenInfo.screens[screenIndex]->devPrivates, \
 		     DRIScreenPrivKey))
 
 #define DRI_ENT_PRIV(pScrn)  \
@@ -79,7 +81,7 @@ typedef struct _DRIScreenPrivRec {
     DRIContextPrivPtr myContextPriv;    /* Pointer to server's private area   */
     DRIContextPrivPtr lastPartial3DContext;     /* last one partially saved  */
     void **hiddenContextStore;  /* hidden X context          */
-    void **partial3DContextStore;       /* partial 3D context        */
+    void **partial3DContextStore;       /* parital 3D context        */
     DRIInfoPtr pDriverInfo;
     int nrWindows;
     int nrWindowsVisible;
@@ -88,7 +90,7 @@ typedef struct _DRIScreenPrivRec {
     DrawablePtr fullscreen;     /* pointer to fullscreen drawable */
     drm_clip_rect_t fullscreen_rect;    /* fake rect for fullscreen mode */
     DRIWrappedFuncsRec wrap;
-    void *_dummy1; // required in place of a removed field for ABI compatibility
+    DestroyWindowProcPtr DestroyWindow;
     DrawablePtr DRIDrawables[SAREA_MAX_DRAWABLES];
     DRIContextPrivPtr dummyCtxPriv;     /* Pointer to dummy context */
     Bool createDummyCtx;

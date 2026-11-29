@@ -73,20 +73,10 @@
  * changed.  The minor revision mask is 0x0000FFFF and the major revision
  * mask is 0xFFFF0000.
  */
-#define ABI_ANSIC_VERSION	SET_ABI_VERSION(1, 4)
-
-/* XXX This is a compile-time option that changes abi XXX */
-/* TODO: Remove this toggle in 26.0 */
-#ifdef CONFIG_LEGACY_NVIDIA_PADDING
-#define ABI_VIDEODRV_VERSION	SET_ABI_VERSION(28, 1)
-#else
-#define ABI_VIDEODRV_VERSION    SET_ABI_VERSION(28, 0)
-#endif
-#define ABI_XINPUT_VERSION	SET_ABI_VERSION(26, 0)
-#define ABI_EXTENSION_VERSION	SET_ABI_VERSION(11, 0)
-
-/* hack to get both modern and ancient nvidia DDX drivers to work at the same time */
-#define ABI_NVIDIA_VERSION      SET_ABI_VERSION(25, 2)
+#define ABI_ANSIC_VERSION	SET_ABI_VERSION(0, 4)
+#define ABI_VIDEODRV_VERSION	SET_ABI_VERSION(25, 2)
+#define ABI_XINPUT_VERSION	SET_ABI_VERSION(24, 4)
+#define ABI_EXTENSION_VERSION	SET_ABI_VERSION(10, 0)
 
 #define MODINFOSTRING1	0xef23fdc5
 #define MODINFOSTRING2	0x10dc023a
@@ -144,7 +134,7 @@ typedef struct {
  */
 typedef struct {
     CARD8 majorversion;         /* module-specific major version */
-    CARD8 minorversion;         /* module-specific minor version */
+    CARD8 minorversion;         /* moudle-specific minor version */
     CARD16 patchlevel;          /* module-specific patch level */
     const char *abiclass;       /* ABI class that the module uses */
     CARD32 abiversion;          /* ABI version */
@@ -152,89 +142,35 @@ typedef struct {
 } XF86ModReqInfo;
 
 #define MODULE_VERSION_NUMERIC(maj, min, patch) \
-	((((maj) & 0xFF) << 24) | (((min) & 0xFF) << 16) | ((patch) & 0xFFFF))
+	((((maj) & 0xFF) << 24) | (((min) & 0xFF) << 16) | (patch & 0xFFFF))
+#define GET_MODULE_MAJOR_VERSION(vers)	(((vers) >> 24) & 0xFF)
+#define GET_MODULE_MINOR_VERSION(vers)	(((vers) >> 16) & 0xFF)
+#define GET_MODULE_PATCHLEVEL(vers)	((vers) & 0xFFFF)
+
+#define INITARGS void
 
 /* Prototypes for Loader functions that are exported to modules */
 extern _X_EXPORT void *LoadSubModule(void *, const char *, const char **,
                                        const char **, void *,
                                        const XF86ModReqInfo *, int *, int *);
+extern _X_EXPORT void UnloadSubModule(void *);
+extern _X_EXPORT void UnloadModule(void *);
 extern _X_EXPORT void *LoaderSymbol(const char *);
 extern _X_EXPORT void *LoaderSymbolFromModule(void *, const char *);
 extern _X_EXPORT void LoaderErrorMsg(const char *, const char *, int, int);
-
-/* deprecated, only kept for backwards compat w/ proprietary NVidia driver */
-extern _X_EXPORT Bool LoaderShouldIgnoreABI(void) _X_DEPRECATED;
-extern _X_EXPORT int LoaderGetABIVersion(const char *abiclass) _X_DEPRECATED;
+extern _X_EXPORT Bool LoaderShouldIgnoreABI(void);
+extern _X_EXPORT int LoaderGetABIVersion(const char *abiclass);
 
 typedef void *(*ModuleSetupProc) (void *, void *, int *, int *);
 typedef void (*ModuleTearDownProc) (void *);
 
-#define MODULESETUPPROTO(func) void *(func)(void *, void *, int*, int*)
+#define MODULESETUPPROTO(func) void *func(void *, void *, int*, int*)
+#define MODULETEARDOWNPROTO(func) void func(void *)
 
-/*
- * Module information header. Every loadable module needs to export a symbol
- * of that type, so the loader can call into the module for initialization.
- * The symbol must be named <modulename> + "ModuleData".
- */
 typedef struct {
-    /* must point to structure with version information */
     XF86ModuleVersionInfo *vers;
-    /* called on module load (if not null) */
     ModuleSetupProc setup;
-    /* called on module teardown with setup()'s result as parameter (if not null) */
     ModuleTearDownProc teardown;
 } XF86ModuleData;
 
-/*
- * declare module version info structure for an input driver module
- */
-#define XF86_MODULE_VERSION_INPUT(_name, _major, _minor, _patchlevel)   \
-    static XF86ModuleVersionInfo modVersion = { \
-        .modname      = (_name),                  \
-        .vendor       = MODULEVENDORSTRING,     \
-        ._modinfo1_   = MODINFOSTRING1,         \
-        ._modinfo2_   = MODINFOSTRING2,         \
-        .xf86version  = XORG_VERSION_CURRENT,   \
-        .majorversion = (_major),                 \
-        .minorversion = (_minor),                 \
-        .patchlevel   = (_patchlevel),            \
-        .abiclass     = ABI_CLASS_XINPUT,       \
-        .abiversion   = ABI_XINPUT_VERSION,     \
-        .moduleclass  = MOD_CLASS_XINPUT,       \
-    };
-
-/*
- * declare module version info structure for an video driver module
- */
-#define XF86_MODULE_VERSION_VIDEO(_name, _major, _minor, _patchlevel)   \
-    static XF86ModuleVersionInfo modVersion = { \
-        .modname      = (_name),                  \
-        .vendor       = MODULEVENDORSTRING,     \
-        ._modinfo1_   = MODINFOSTRING1,         \
-        ._modinfo2_   = MODINFOSTRING2,         \
-        .xf86version  = XORG_VERSION_CURRENT,   \
-        .majorversion = (_major),                 \
-        .minorversion = (_minor),                 \
-        .patchlevel   = (_patchlevel),            \
-        .abiclass     = ABI_CLASS_VIDEODRV,     \
-        .abiversion   = ABI_VIDEODRV_VERSION,   \
-        .moduleclass  = MOD_CLASS_VIDEODRV,     \
-    };
-
-#define XF86_MODULE_DATA_INPUT(_modname, _setup, _teardown, _name, _major, _minor, _patchlevel) \
-    XF86_MODULE_VERSION_INPUT(_name, _major, _minor, _patchlevel) \
-    _X_EXPORT XF86ModuleData _modname##ModuleData = { \
-        .vers = &modVersion, \
-        .setup = _setup, \
-        .teardown = _teardown, \
-    };
-
-#define XF86_MODULE_DATA_VIDEO(_modname, _setup, _teardown, _name, _major, _minor, _patchlevel) \
-    XF86_MODULE_VERSION_VIDEO(_name, _major, _minor, _patchlevel) \
-    _X_EXPORT XF86ModuleData _modname##ModuleData = { \
-        .vers = &modVersion, \
-        .setup = _setup, \
-        .teardown = _teardown, \
-    };
-
-#endif /* _XF86MODULE_H */
+#endif                          /* _XF86STR_H */

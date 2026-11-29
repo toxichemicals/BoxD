@@ -34,6 +34,7 @@
 #include <gcstruct.h>
 #include <picturestr.h>
 #include <fb.h>
+#include <fbpict.h>
 #ifdef GLAMOR_FOR_XORG
 #include <xf86xv.h>
 #endif
@@ -65,12 +66,10 @@ typedef Bool (*GetDrawableModifiersFuncPtr) (DrawablePtr draw,
                                              uint64_t **modifiers);
 
 #define GLAMOR_EGL_EXTERNAL_BUFFER 3
-#define GLAMOR_USE_EGL_SCREEN           (1 << 0)
-#define GLAMOR_NO_DRI3                  (1 << 1)
-#define GLAMOR_NO_RENDER_ACCEL          (1 << 2)
+#define GLAMOR_USE_EGL_SCREEN		(1 << 0)
+#define GLAMOR_NO_DRI3			(1 << 1)
 #define GLAMOR_VALID_FLAGS      (GLAMOR_USE_EGL_SCREEN                \
-                                 | GLAMOR_NO_DRI3                     \
-                                 | GLAMOR_NO_RENDER_ACCEL)
+                                 | GLAMOR_NO_DRI3)
 
 /* until we need geometry shaders GL3.1 should suffice. */
 #define GLAMOR_GL_CORE_VER_MAJOR 3
@@ -107,8 +106,15 @@ extern _X_EXPORT void glamor_fini(ScreenPtr screen);
  * screen pixmap which must be a glamor pixmap and requires
  * the internal data structure still exist at that time.
  * Otherwise, the glamor internal structure will not be freed.*/
+extern _X_EXPORT Bool glamor_close_screen(ScreenPtr screen);
 
 extern _X_EXPORT uint32_t glamor_get_pixmap_texture(PixmapPtr pixmap);
+
+extern _X_EXPORT Bool glamor_set_pixmap_texture(PixmapPtr pixmap,
+                                                unsigned int tex);
+
+extern _X_EXPORT void glamor_set_pixmap_type(PixmapPtr pixmap,
+                                             glamor_pixmap_type_t type);
 
 extern _X_EXPORT void glamor_clear_pixmap(PixmapPtr pixmap);
 
@@ -116,8 +122,8 @@ extern _X_EXPORT void glamor_block_handler(ScreenPtr screen);
 
 extern _X_EXPORT PixmapPtr glamor_create_pixmap(ScreenPtr screen, int w, int h,
                                                 int depth, unsigned int usage);
+extern _X_EXPORT Bool glamor_destroy_pixmap(PixmapPtr pixmap);
 
-/* needed by Xrdp module */
 #define GLAMOR_CREATE_PIXMAP_CPU        0x100
 #define GLAMOR_CREATE_PIXMAP_FIXUP      0x101
 #define GLAMOR_CREATE_FBO_NO_FBO        0x103
@@ -136,7 +142,19 @@ extern _X_EXPORT PixmapPtr glamor_create_pixmap(ScreenPtr screen, int w, int h,
 extern _X_EXPORT void glamor_egl_exchange_buffers(PixmapPtr front,
                                                   PixmapPtr back);
 
+extern _X_EXPORT void glamor_pixmap_exchange_fbos(PixmapPtr front,
+                                                  PixmapPtr back);
+
+/* The DDX is not supposed to call these four functions */
+extern _X_EXPORT void glamor_enable_dri3(ScreenPtr screen);
+extern _X_EXPORT int glamor_egl_fds_from_pixmap(ScreenPtr, PixmapPtr, int *,
+                                                uint32_t *, uint32_t *,
+                                                uint64_t *);
+extern _X_EXPORT int glamor_egl_fd_name_from_pixmap(ScreenPtr, PixmapPtr,
+                                                    CARD16 *, CARD32 *);
+
 extern _X_EXPORT struct gbm_device *glamor_egl_get_gbm_device(ScreenPtr screen);
+extern _X_EXPORT int glamor_egl_fd_from_pixmap(ScreenPtr, PixmapPtr, CARD16 *, CARD32 *);
 
 /* @glamor_supports_pixmap_import_export: Returns whether
  * glamor_fds_from_pixmap(), glamor_name_from_pixmap(), and
@@ -155,24 +173,20 @@ extern _X_EXPORT Bool glamor_supports_pixmap_import_export(ScreenPtr screen);
 
 /* @glamor_fds_from_pixmap: Get a dma-buf fd from a pixmap.
  *
- * @screen:   Current screen pointer.
- * @pixmap:   The pixmap from which we want the fd.
+ * @screen: Current screen pointer.
+ * @pixmap: The pixmap from which we want the fd.
  * @fds, @strides, @offsets: Pointers to fill info of each plane.
  * @modifier: Pointer to fill the modifier of the buffer.
  *
  * the pixmap and the buffer associated by the fds will share the same
  * content. The caller is responsible to close the returned file descriptors.
  * Returns the number of planes, -1 on error.
- *
- * Currently just exported for Xrdp's virtual driver - real HW drivers
- * usually shouldn't need this.
  * */
-_X_EXPORT int glamor_fds_from_pixmap(ScreenPtr screen,
-                                     PixmapPtr pixmap,
-                                     int *fds,
-                                     uint32_t *strides,
-                                     uint32_t *offsets,
-                                     uint64_t *modifier);
+extern _X_EXPORT int glamor_fds_from_pixmap(ScreenPtr screen,
+                                            PixmapPtr pixmap,
+                                            int *fds,
+                                            uint32_t *strides, uint32_t *offsets,
+                                            uint64_t *modifier);
 
 /* @glamor_fd_from_pixmap: Get a dma-buf fd from a pixmap.
  *
@@ -241,31 +255,28 @@ extern _X_EXPORT struct gbm_bo *glamor_gbm_bo_from_pixmap(ScreenPtr screen,
 
 /* @glamor_pixmap_from_fds: Creates a pixmap to wrap a dma-buf fds.
  *
- * @screen:   Current screen pointer.
- * @num_fds:  Number of fds to import
- * @fds:      The dma-buf fds to import.
- * @width:    The width of the buffers.
- * @height:   The height of the buffers.
- * @stride:   The stride of the buffers.
- * @depth:    The depth of the buffers.
- * @bpp:      The bpp of the buffers.
+ * @screen: Current screen pointer.
+ * @num_fds: Number of fds to import
+ * @fds: The dma-buf fds to import.
+ * @width: The width of the buffers.
+ * @height: The height of the buffers.
+ * @stride: The stride of the buffers.
+ * @depth: The depth of the buffers.
+ * @bpp: The bpp of the buffers.
  * @modifier: The modifier of the buffers.
  *
  * Returns a valid pixmap if the import succeeded, else NULL.
- *
- * Currently just exported for Xrdp's virtual driver - real HW drivers
- * usually shouldn't need this.
  * */
-_X_EXPORT PixmapPtr glamor_pixmap_from_fds(ScreenPtr screen,
-                                           CARD8 num_fds,
-                                           const int *fds,
-                                           CARD16 width,
-                                           CARD16 height,
-                                           const CARD32 *strides,
-                                           const CARD32 *offsets,
-                                           CARD8 depth,
-                                           CARD8 bpp,
-                                           uint64_t modifier);
+extern _X_EXPORT PixmapPtr glamor_pixmap_from_fds(ScreenPtr screen,
+                                                  CARD8 num_fds,
+                                                  const int *fds,
+                                                  CARD16 width,
+                                                  CARD16 height,
+                                                  const CARD32 *strides,
+                                                  const CARD32 *offsets,
+                                                  CARD8 depth,
+                                                  CARD8 bpp,
+                                                  uint64_t modifier);
 
 /* @glamor_pixmap_from_fd: Creates a pixmap to wrap a dma-buf fd.
  *
@@ -307,26 +318,24 @@ extern _X_EXPORT Bool glamor_back_pixmap_from_fd(PixmapPtr pixmap,
                                                  CARD8 depth,
                                                  CARD8 bpp);
 
-/* for xorgrdp */
-_X_EXPORT Bool glamor_get_formats(ScreenPtr screen,
-                                  CARD32 *num_formats,
-                                  CARD32 **formats);
+extern _X_EXPORT Bool glamor_get_formats(ScreenPtr screen,
+                                         CARD32 *num_formats,
+                                         CARD32 **formats);
 
-/* for xorgrdp */
-_X_EXPORT Bool glamor_get_modifiers(ScreenPtr screen,
-                                    uint32_t format,
-                                    uint32_t *num_modifiers,
-                                    uint64_t **modifiers);
+extern _X_EXPORT Bool glamor_get_modifiers(ScreenPtr screen,
+                                           uint32_t format,
+                                           uint32_t *num_modifiers,
+                                           uint64_t **modifiers);
 
-/* for xorgrdp */
-_X_EXPORT Bool glamor_get_drawable_modifiers(DrawablePtr draw,
-                                             uint32_t format,
-                                             uint32_t *num_modifiers,
-                                             uint64_t **modifiers);
+extern _X_EXPORT Bool glamor_get_drawable_modifiers(DrawablePtr draw,
+                                                    uint32_t format,
+                                                    uint32_t *num_modifiers,
+                                                    uint64_t **modifiers);
 
 extern _X_EXPORT void glamor_set_drawable_modifiers_func(ScreenPtr screen,
                                                          GetDrawableModifiersFuncPtr func);
 
+#ifdef GLAMOR_FOR_XORG
 
 #define GLAMOR_EGL_MODULE_NAME  "glamoregl"
 
@@ -341,36 +350,25 @@ extern _X_EXPORT void glamor_set_drawable_modifiers_func(ScreenPtr screen,
  * */
 extern _X_EXPORT Bool glamor_egl_init(ScrnInfoPtr scrn, int fd);
 
-enum {
-    GLAMOR_EGL_CAP_NONE = 0,
-    GLAMOR_EGL_CAP_DRI3 = 1 << 0,
-    GLAMOR_EGL_CAP_DRI3_IMPORT = 1 << 1,
-    GLAMOR_EGL_CAP_DRI3_EXPORT = 1 << 2,
-    GLAMOR_EGL_CAP_DRI3_SYNCOBJ = 1 << 3,
-    GLAMOR_EGL_CAP_TEXTURE_GBM_BO = 1 << 4,
-};
-
-#define GLAMOR_EGL_DEFAULT_CAPS (GLAMOR_EGL_CAP_DRI3 | GLAMOR_EGL_CAP_DRI3_IMPORT | GLAMOR_EGL_CAP_DRI3_EXPORT | GLAMOR_EGL_CAP_TEXTURE_GBM_BO)
-
-/* @glamor_egl_init2: Initialize EGL environment.
- *
- * @scrn:        Current screen info pointer.
- * @fd:          Current drm fd.
- * @caps:        Some capabilities that glamor can have
- *
- * This function creates and initializes EGL contexts.
- * Should be called from DDX's preInit function.
- * Return TRUE if success, otherwise return FALSE.
- *
- * Unlike glamor_egl_init, this function returns true
- * even if some capabilities are missing.
- *
- * If caps is not NULL, it is set to a bitmask
- * describing what glamor capabilites are available.
- * */
-extern _X_EXPORT Bool glamor_egl_init2(ScrnInfoPtr scrn, int fd, int *caps, int flags);
-
 extern _X_EXPORT Bool glamor_egl_init_textured_pixmap(ScreenPtr screen);
+
+/* @glamor_egl_create_textured_screen: Create textured screen pixmap.
+ *
+ * @screen: screen pointer to be processed.
+ * @handle: screen pixmap's BO handle.
+ * @stride: screen pixmap's stride in bytes.
+ *
+ * This function is similar with the create_textured_pixmap. As the
+ * screen pixmap is a special, we handle it separately in this function.
+ */
+extern _X_EXPORT Bool glamor_egl_create_textured_screen(ScreenPtr screen,
+                                                        int handle, int stride);
+
+/* Obsolete entrypoint, temporarily left here for API compatibility
+ * for xf86-video-ati.
+ */
+#define glamor_egl_create_textured_screen_ext(a, b, c, d) \
+    glamor_egl_create_textured_screen(a, b, c)
 
 /*
  * @glamor_egl_create_textured_pixmap: Try to create a textured pixmap from
@@ -403,13 +401,22 @@ extern _X_EXPORT Bool
 
 extern _X_EXPORT const char *glamor_egl_get_driver_name(ScreenPtr screen);
 
+#endif
+
+extern _X_EXPORT void glamor_egl_screen_init(ScreenPtr screen,
+                                             struct glamor_context *glamor_ctx);
 
 extern _X_EXPORT int glamor_create_gc(GCPtr gc);
 
 extern _X_EXPORT void glamor_validate_gc(GCPtr gc, unsigned long changes,
                                          DrawablePtr drawable);
 
+extern _X_EXPORT void glamor_destroy_gc(GCPtr gc);
+
 #define HAS_GLAMOR_DESTROY_GC 1
+
+extern Bool _X_EXPORT glamor_change_window_attributes(WindowPtr pWin, unsigned long mask);
+extern void _X_EXPORT glamor_copy_window(WindowPtr window, DDXPointRec old_origin, RegionPtr src_region);
 
 extern _X_EXPORT void glamor_finish(ScreenPtr screen);
 #define HAS_GLAMOR_TEXT 1

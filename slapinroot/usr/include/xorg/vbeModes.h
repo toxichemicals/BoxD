@@ -27,11 +27,8 @@
  * Authors: David Dawes <dawes@xfree86.org>
  *
  */
-#ifndef _VBE_MODES_H
-#define _VBE_MODES_H
 
-#include <X11/Xdefs.h>
-#include <X11/Xfuncproto.h>
+#ifndef _VBE_MODES_H
 
 /*
  * This is intended to be stored in the DisplayModeRec's private area.
@@ -61,10 +58,10 @@ typedef struct _VbeModeInfoData {
 #define VBE_MODE_LINEAR(m)	(((m)->ModeAttributes & 0x80) != 0 && \
 				 ((m)->PhysBasePtr != 0))
 
-#define VBE_MODE_USABLE(m, f)	(VBE_MODE_SUPPORTED((m)) || \
-				 ((f) & V_MODETYPE_BAD)) && \
-				VBE_MODE_GRAPHICS((m)) && \
-				(VBE_MODE_VGA((m)) || VBE_MODE_LINEAR((m)))
+#define VBE_MODE_USABLE(m, f)	(VBE_MODE_SUPPORTED(m) || \
+				 (f & V_MODETYPE_BAD)) && \
+				VBE_MODE_GRAPHICS(m) && \
+				(VBE_MODE_VGA(m) || VBE_MODE_LINEAR(m))
 
 #define V_MODETYPE_VBE		0x01
 #define V_MODETYPE_VGA		0x02
