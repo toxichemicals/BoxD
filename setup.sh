@@ -108,6 +108,7 @@ crystal build --release networkd.cr -o network
 cd ../
 cd Tape
 cd tape
+shards install
 crystal build --release tape.cr -o tape
 cd ../
 cd tapepack
