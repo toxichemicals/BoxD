@@ -1,1 +1,0 @@
-DRIVER=="tegra-host1x", SUBSYSTEM=="platform", TAG+="muffin-device-requires-kms-modifiers"

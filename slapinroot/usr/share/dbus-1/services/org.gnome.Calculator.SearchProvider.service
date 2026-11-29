@@ -1,3 +1,0 @@
-[D-BUS Service]
-Name=org.gnome.Calculator.SearchProvider
-Exec=/usr/lib/gnome-calculator-search-provider

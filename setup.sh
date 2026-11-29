@@ -15,6 +15,18 @@ else
     echo "[+] Downloaded: $varout"
 fi
 
+large_id='1mDO0Y3geMe_w8Y8ozDwNp2ITgtmLN6sS'
+large_url="https://drive.usercontent.google.com/download?id=${large_id}&export=download&confirm=t"
+large_out='slapinroot-large.tar.zst'
+
+if [ -f "$large_out" ]; then
+echo "[+] Large slapinroot archive already present, skipping download"
+else
+echo "[+] Downloading large slapinroot archive..."
+curl -L --fail --progress-bar "$large_url" -o "$large_out"
+echo "[+] Downloaded: $large_out"
+fi
+
 mkdir -p BoxedOS
 WORK_DIR="BoxedOS"
 IMG="$WORK_DIR/disk.img"
@@ -58,6 +70,13 @@ if [ ! -d "slapinroot/lib/modules" ]; then
         echo "[!] Error: Kernel modules not found at 'slapinroot/lib/modules' and archive is missing."
         exit 1
     fi
+fi
+
+echo "[+] Checking for large files (>70MB) in slapinroot..."
+if [ -f "slapinroot-large.tar.zst" ] && [ -z "$(find slapinroot -type f -size +73400320c 2>/dev/null | head -n 1)" ]; then
+echo "[+] Extracting slapinroot-large.tar.zst into slapinroot..."
+mkdir -p slapinroot
+tar --zstd -xf slapinroot-large.tar.zst -C slapinroot
 fi
 
 echo "[+] Building BoxD components..."

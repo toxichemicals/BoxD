@@ -1,4 +1,0 @@
-# tty6 service configuration for BoxD
-exec=/bin/busybox getty 38400 tty6 linux
-enabled=y
-autorestart=y

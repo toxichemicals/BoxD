@@ -1,4 +1,0 @@
-[D-BUS Service]
-Name=org.kde.baloo_idle_monitor
-Exec=/usr/lib/kf6/baloo_idle_monitor
-SystemdService=kde-baloo-idle-monitor.service

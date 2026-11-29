@@ -1,4 +1,0 @@
-[D-BUS Service]
-Name=org.Cinnamon.Background
-Exec=/usr/lib/cinnamon/cinnamon-background-daemon
-SystemdService=cinnamon-background-daemon.service

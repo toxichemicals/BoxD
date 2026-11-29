@@ -1,4 +1,0 @@
-[D-BUS Service]
-Name=org.cinnamon.SettingsDaemon.DateTimeMechanism
-Exec=/usr/lib/cinnamon-settings-daemon/csd-datetime-mechanism
-User=root
