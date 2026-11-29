@@ -150,9 +150,9 @@ fi
 
 if [ "$ans" = "y" ] || [ "$ans" = "Y" ]; then
 
-echo "[+] Creating 6GB partitioned disk image..."
+echo "[+] Creating 7GB partitioned disk image..."
 rm -f "$IMG"
-dd if=/dev/zero of="$IMG" bs=1M count=6256
+dd if=/dev/zero of="$IMG" bs=1M count=7256
 
 echo "[+] Setting up GPT partition table..."
 parted -s "$IMG" mklabel gpt

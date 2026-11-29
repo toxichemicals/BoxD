@@ -1,7 +1,7 @@
 # BoxedOS Xfce4 Desktop Service
 shell=/bin/bash
 exec=[inline]
-runner=root
+runner=boxd
 waiton=Xorg
 autorestart=false
 enabled=true
