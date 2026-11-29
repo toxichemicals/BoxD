@@ -84,6 +84,15 @@ if [ ! -d "slapinroot/lib/modules" ]; then
     fi
 fi
 
+# Heyyy
+# If you're reading this, and are confused. 
+# The explanation, is Xorg needs it. I don't know why this directory isn't automatically put into the git history.
+# It's not in .gitignore.
+# But we need it.
+mkdir -p ./slapinroot/var/log
+mkdir -p ./slapinroot/tmp/runtime-root
+
+
 echo "[+] Checking for large files (>70MB) in slapinroot..."
 if [ -f "slapinroot-large.tar.zst" ] && [ -z "$(find slapinroot -type f -size +73400320c 2>/dev/null | head -n 1)" ]; then
 echo "[+] Extracting slapinroot-large.tar.zst into slapinroot..."
@@ -150,9 +159,9 @@ fi
 
 if [ "$ans" = "y" ] || [ "$ans" = "Y" ]; then
 
-echo "[+] Creating 7GB partitioned disk image..."
+echo "[+] Creating 4GB partitioned disk image..."
 rm -f "$IMG"
-dd if=/dev/zero of="$IMG" bs=1M count=7256
+dd if=/dev/zero of="$IMG" bs=1M count=4096
 
 echo "[+] Setting up GPT partition table..."
 parted -s "$IMG" mklabel gpt
