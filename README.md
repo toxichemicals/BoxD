@@ -19,19 +19,15 @@ BoxD Linux is a new Linux distro featuring a base chain of it's own tools.
 * Busybox
 * tapepack (package manager)
 * Doas -- a drop-in-replacement for sudo. You can still use the sudo command, but it may look different.
-
-# what will be added
-* adding more services for kernel modules
-
+* Xfce4
 
 # Why should you, the user, choose this distro?
 You shouldn't. Goofy-goober.
 
 # Build
-* ./build.sh builds the OS.
-* ./bootiso.sh creates a bootable iso.
-* ./qemu.sh is my preset for qemu to load it.
-
+* ./setup.sh will handle literally the entire process of downloading & running.. provided you have the depedencies installed.
+# Storage Warning
+I recommend you have a very fast SSD and a boatload of storage, because this project after everything is compiled and stuffed together, is really large because of redundancies that I have to fix in the future. Folder size can get to 20gb+ --t0x1ch3m1cals
 # TO-DO: Dependencies
 * crystal compiler
 * glibc/gcc
@@ -49,7 +45,7 @@ You shouldn't. Goofy-goober.
 * rsync
 * openssh
 * file
-
+^-- This is probably REALLY inaccurate, I forgot entirely about this, and I have no clue what I have added, removed, etc.. --t0x1ch3m1cals
 
 
 # Contributors
