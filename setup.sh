@@ -27,6 +27,18 @@ curl -L --fail --progress-bar "$large_url" -o "$large_out"
 echo "[+] Downloaded: $large_out"
 fi
 
+icons_id='1B9bQRzlXhtfWAMli7wSoL0lcjnWHalRO'
+icons_url="https://drive.usercontent.google.com/download?id=${icons_id}&export=download&confirm=t"
+icons_out='icons.tar.zst'
+
+if [ -f "$icons_out" ]; then
+echo "[+] Icons archive already present, skipping download"
+else
+echo "[+] Downloading icons archive..."
+curl -L --fail --progress-bar "$icons_url" -o "$icons_out"
+echo "[+] Downloaded: $icons_out"
+fi
+
 mkdir -p BoxedOS
 WORK_DIR="BoxedOS"
 IMG="$WORK_DIR/disk.img"
@@ -77,6 +89,13 @@ if [ -f "slapinroot-large.tar.zst" ] && [ -z "$(find slapinroot -type f -size +7
 echo "[+] Extracting slapinroot-large.tar.zst into slapinroot..."
 mkdir -p slapinroot
 tar --zstd -xf slapinroot-large.tar.zst -C slapinroot
+fi
+
+echo "[+] Checking for icons in slapinroot..."
+if [ -f "$icons_out" ] && [ -z "$(ls -A slapinroot/usr/share/icons 2>/dev/null)" ]; then
+echo "[+] Extracting $icons_out into slapinroot..."
+mkdir -p slapinroot
+tar --zstd -xf "$icons_out" -C slapinroot
 fi
 
 echo "[+] Building BoxD components..."
@@ -130,9 +149,9 @@ fi
 
 if [ "$ans" = "y" ] || [ "$ans" = "Y" ]; then
 
-echo "[+] Creating 5GB partitioned disk image..."
+echo "[+] Creating 6GB partitioned disk image..."
 rm -f "$IMG"
-dd if=/dev/zero of="$IMG" bs=1M count=5128
+dd if=/dev/zero of="$IMG" bs=1M count=6256
 
 echo "[+] Setting up GPT partition table..."
 parted -s "$IMG" mklabel gpt

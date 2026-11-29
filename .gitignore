@@ -9,3 +9,5 @@ BoxDModules.tar.gz
 slapinroot/lib/modules/7.3.0-rc5/kernel/drivers/gpu/drm/amd/amdgpu/amdgpu.ko.zst
 slapinroot/usr/lib/libLLVM.so.23.1
 ./slapinroot-large.tar.zst
+slapinroot/usr/share/icons
+icons.tar.zst
