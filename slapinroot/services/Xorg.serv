@@ -4,7 +4,7 @@ exec=[inline]
 runner=root
 autorestart=false
 enabled=true
-
+waiton=udev
 inline{
 echo "[Xorg] Preparing /dev/shm and /tmp/.X11-unix..."
 mkdir -p /dev/shm /tmp/.X11-unix /var/lib/xkb

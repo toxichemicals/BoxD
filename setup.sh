@@ -111,9 +111,9 @@ fi
 
 if [ "$ans" = "y" ] || [ "$ans" = "Y" ]; then
 
-echo "[+] Creating 4GB partitioned disk image..."
+echo "[+] Creating 5GB partitioned disk image..."
 rm -f "$IMG"
-dd if=/dev/zero of="$IMG" bs=1M count=4096
+dd if=/dev/zero of="$IMG" bs=1M count=5128
 
 echo "[+] Setting up GPT partition table..."
 parted -s "$IMG" mklabel gpt
@@ -179,8 +179,9 @@ qemu-system-x86_64 \
     -drive file=BoxedOS/disk.img,format=raw,if=none,id=hd0 \
     -device virtio-blk-pci,drive=hd0 \
     -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 \
-    -device e1000,netdev=net0
-
+    -device e1000,netdev=net0 \
+    -device qemu-xhci \
+    -device usb-tablet
 else
 
 ISO_DIR="iso_build"

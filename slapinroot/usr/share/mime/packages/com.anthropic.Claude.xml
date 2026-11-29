@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.anthropic.mcpb">
+    <comment>Claude desktop extension</comment>
+    <sub-class-of type="application/zip"/>
+    <generic-icon name="package-x-generic"/>
+    <glob pattern="*.mcpb"/>
+    <glob pattern="*.dxt"/>
+  </mime-type>
+  <mime-type type="application/vnd.anthropic.skill">
+    <comment>Claude skill</comment>
+    <sub-class-of type="application/zip"/>
+    <generic-icon name="package-x-generic"/>
+    <glob pattern="*.skill"/>
+  </mime-type>
+</mime-info>

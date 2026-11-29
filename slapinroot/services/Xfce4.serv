@@ -1,0 +1,48 @@
+# BoxedOS Xfce4 Desktop Service
+shell=/bin/bash
+exec=[inline]
+runner=root
+waiton=Xorg
+autorestart=false
+enabled=true
+
+inline{
+export DISPLAY=:0
+export XDG_RUNTIME_DIR=/tmp/runtime-root
+export FONTCONFIG_FILE=/etc/fonts/fonts.conf
+export LD_LIBRARY_PATH="/usr/lib:/lib:${LD_LIBRARY_PATH:-}"
+mkdir -p "$XDG_RUNTIME_DIR"
+chmod 0700 "$XDG_RUNTIME_DIR"
+
+for mod_dir in /usr/lib/gdk-pixbuf-2.0/*/loaders; do
+if [ -d "$mod_dir" ]; then
+    export GDK_PIXBUF_MODULEDIR="$mod_dir"
+    cache_file="$(dirname "$mod_dir")/loaders.cache"
+    [ -f "$cache_file" ] && export GDK_PIXBUF_MODULE_FILE="$cache_file"
+    break
+fi
+done
+
+for i in $(seq 1 50); do
+if [ -S /tmp/.X11-unix/X0 ]; then
+    break
+fi
+sleep 0.2
+done
+
+if [ ! -S /tmp/.X11-unix/X0 ]; then
+echo "[Xfce4] /tmp/.X11-unix/X0 did not appear; check Xorg service"
+exit 1
+fi
+
+echo "[Xfce4] Starting Xfce4 session on ${DISPLAY}..."
+if command -v startxfce4 >/dev/null 2>&1; then
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-run-session >/dev/null 2>&1; then
+    exec dbus-run-session -- /usr/bin/startxfce4
+fi
+exec /usr/bin/startxfce4
+fi
+
+xfce4-panel &
+exec /usr/bin/xfwm4
+}
