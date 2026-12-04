@@ -1,0 +1,5 @@
+# BoxedOS Input Kernel Modules Initialization Service
+shell=/bin/bash
+exec=/usr/bin/load-input-modules.sh
+autorestart=false
+enabled=true
