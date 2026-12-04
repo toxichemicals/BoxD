@@ -3,7 +3,7 @@ shell=/bin/bash
 exec=[inline]
 runner=root
 autorestart=false
-enabled=true
+enabled=false
 waiton=udev
 inline{
 echo "[Xorg] Preparing /dev/shm and /tmp/.X11-unix..."

@@ -4,7 +4,7 @@ exec=[inline]
 runner=boxd
 waiton=Xorg
 autorestart=false
-enabled=true
+enabled=false
 
 inline{
 export DISPLAY=:0

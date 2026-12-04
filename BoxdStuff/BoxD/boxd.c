@@ -11,6 +11,9 @@
 #include <sys/mount.h>
 #include <sys/wait.h>
 #include <sys/ioctl.h>
+#include <sys/vfs.h>
+#include <sys/syscall.h>
+#include <linux/magic.h>
 #include <fcntl.h>
 #include <dirent.h>
 #include <pthread.h>
@@ -50,6 +53,152 @@ char base_dir[256];
 int start_service_recursive(Service* s, int client_fd, char visited[][128], int depth);
 int stop_service_recursive(Service* s, int client_fd);
 
+// --- Initramfs stage: find real root, mount it, switch_root into it ---
+static int cmdline_get(const char* key, char* out, size_t n) {
+    char buf[4096];
+    int fd = open("/proc/cmdline", O_RDONLY);
+    if (fd < 0) return 0;
+    ssize_t r = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (r <= 0) return 0;
+    buf[r] = 0;
+    buf[strcspn(buf, "\r\n")] = 0;
+    size_t kl = strlen(key);
+    for (char* tok = strtok(buf, " "); tok; tok = strtok(NULL, " ")) {
+        if (strncmp(tok, key, kl) == 0 && tok[kl] == '=') {
+            strncpy(out, tok + kl + 1, n - 1);
+            out[n - 1] = 0;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// Resolve LABEL=xxx by reading the ext4 superblock (no udev/blkid needed)
+static int find_by_label(const char* label, char* devpath, size_t n) {
+    DIR* d = opendir("/sys/class/block");
+    if (!d) return 0;
+    struct dirent* e;
+    int found = 0;
+    while (!found && (e = readdir(d))) {
+        if (e->d_name[0] == '.') continue;
+        char p[300];
+        snprintf(p, sizeof(p), "/dev/%s", e->d_name);
+        int fd = open(p, O_RDONLY);
+        if (fd < 0) continue;
+        unsigned char magic[2];
+        char lab[17] = {0};
+        if (pread(fd, magic, 2, 1080) == 2 && magic[0] == 0x53 && magic[1] == 0xEF &&
+            pread(fd, lab, 16, 1144) == 16 && strcmp(lab, label) == 0) {
+            snprintf(devpath, n, "%s", p);
+            found = 1;
+        }
+        close(fd);
+    }
+    closedir(d);
+    return found;
+}
+
+// Free the initramfs contents (only things on the same device as "/")
+static void wipe_rootfs(const char* path, dev_t root_dev) {
+    DIR* d = opendir(path);
+    if (!d) return;
+    struct dirent* e;
+    while ((e = readdir(d))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        char p[1024];
+        snprintf(p, sizeof(p), "%s/%s", strcmp(path, "/") ? path : "", e->d_name);
+        struct stat st;
+        if (lstat(p, &st) < 0 || st.st_dev != root_dev) continue;
+        if (S_ISDIR(st.st_mode)) { wipe_rootfs(p, root_dev); rmdir(p); }
+        else unlink(p);
+    }
+    closedir(d);
+}
+
+static void load_initramfs_modules(void) {
+    FILE* f = fopen("/initramfs-modules", "r");   // optional: one .ko path per line
+    if (!f) return;
+    char line[256];
+    while (fgets(line, sizeof(line), f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (!line[0] || line[0] == '#') continue;
+        int fd = open(line, O_RDONLY);
+        if (fd < 0) { printf("[initramfs] module not found: %s\n", line); continue; }
+        syscall(SYS_finit_module, fd, "", 0);
+        close(fd);
+    }
+    fclose(f);
+}
+
+static void initramfs_fail(const char* msg) {
+    printf("[initramfs] FATAL: %s\n", msg);
+    if (access("/bin/sh", X_OK) == 0) {
+        printf("[initramfs] dropping to /bin/sh\n");
+        execl("/bin/sh", "sh", NULL);
+    }
+    while (1) sleep(60);   // never exit PID 1 -> avoids instant kernel panic
+}
+
+static void initramfs_switch_root(char** argv) {
+    mkdir("/proc", 0755); mkdir("/sys", 0755); mkdir("/dev", 0755); mkdir("/newroot", 0755);
+    mount("proc", "/proc", "proc", 0, NULL);
+    mount("sysfs", "/sys", "sysfs", 0, NULL);
+    mount("devtmpfs", "/dev", "devtmpfs", 0, NULL);
+
+    int con = open("/dev/console", O_RDWR);
+    if (con >= 0) { dup2(con, 0); dup2(con, 1); dup2(con, 2); if (con > 2) close(con); }
+
+    printf("[initramfs] BoxD initramfs stage\n");
+    load_initramfs_modules();
+
+    char root[256] = "", fstype[32] = "ext4", flags[256] = "";
+    if (!cmdline_get("root", root, sizeof(root))) initramfs_fail("no root= on kernel command line");
+    cmdline_get("rootfstype", fstype, sizeof(fstype));
+    cmdline_get("rootflags", flags, sizeof(flags));
+
+    int mounted = 0;
+    for (int tries = 0; tries < 300 && !mounted; tries++) {   // ~30s "rootwait"
+        char dev[300] = "";
+        if (strncmp(root, "LABEL=", 6) == 0) {
+            if (!find_by_label(root + 6, dev, sizeof(dev))) { usleep(100000); continue; }
+        } else if (strncmp(root, "/dev/", 5) == 0) {
+            snprintf(dev, sizeof(dev), "%s", root);
+        } else {
+            snprintf(dev, sizeof(dev), "/dev/%s", root);
+        }
+        if (access(dev, F_OK) != 0) { usleep(100000); continue; }
+        if (mount(dev, "/newroot", fstype, 0, flags[0] ? flags : NULL) == 0) {
+            printf("[initramfs] mounted %s on /newroot\n", dev);
+            mounted = 1;
+        } else {
+            usleep(100000);
+        }
+    }
+    if (!mounted) initramfs_fail("could not find/mount the real root (missing ext4 or storage driver?)");
+    if (access("/newroot/init", X_OK) != 0) initramfs_fail("/newroot/init missing or not executable");
+
+    // boxd in the new root re-mounts these itself
+    umount2("/proc", MNT_DETACH);
+    umount2("/sys", MNT_DETACH);
+    umount2("/dev", MNT_DETACH);
+
+    struct stat st;
+    struct statfs sfs;
+    if (stat("/", &st) == 0 && statfs("/", &sfs) == 0 &&
+        (sfs.f_type == RAMFS_MAGIC || sfs.f_type == TMPFS_MAGIC)) {
+        wipe_rootfs("/", st.st_dev);
+    }
+
+    if (chdir("/newroot") != 0) initramfs_fail("chdir /newroot failed");
+    if (mount("/newroot", "/", NULL, MS_MOVE, NULL) != 0) initramfs_fail("MS_MOVE onto / failed");
+    if (chroot(".") != 0) initramfs_fail("chroot failed");
+    chdir("/");
+
+    execv("/init", argv);
+    initramfs_fail("exec /init in new root failed");
+}
+
 // --- MountD & ReapD ---
 void initialize_mounts() {
     if (getpid() == 1) {
@@ -58,15 +207,15 @@ void initialize_mounts() {
         mkdir("/sys", 0755);
         mkdir("/dev", 0755);
         mkdir("/dev/pts", 0755);
-	mkdir("/run", 0755);
-	mount("tmpfs", "/run", "tmpfs", 0, "mode=0755,nosuid,nodev");
+        mkdir("/run", 0755);
+        mount("tmpfs", "/run", "tmpfs", 0, "mode=0755,nosuid,nodev");
         mount("proc", "/proc", "proc", 0, NULL);
         mount("sysfs", "/sys", "sysfs", 0, NULL);
         mount("devtmpfs", "/dev", "devtmpfs", 0, NULL);
         mount("devpts", "/dev/pts", "devpts", 0, NULL);
 
-	// Fix permissions for graphical and input devices
-	system("chmod 666 /dev/dri/* /dev/input/* 2>/dev/null || true");	
+        // Fix permissions for graphical and input devices
+        system("chmod 666 /dev/dri/* /dev/input/* 2>/dev/null || true");
         system("ip link set lo up");
         system("ip addr add 127.0.0.1/8 dev lo");
         system("ifconfig lo up 127.0.0.1");
@@ -263,16 +412,16 @@ int start_service_recursive(Service* s, int client_fd, char visited[][128], int 
     }
 
     if (pid == 0) {
-	// Drop privileges if a runner is specified
-    if (strlen(s->runner) > 0) {
-        struct passwd *pwd = getpwnam(s->runner);
-        if (pwd) {
-            initgroups(s->runner, pwd->pw_gid);
-            setgid(pwd->pw_gid);
-            setuid(pwd->pw_uid);
+        // Drop privileges if a runner is specified
+        if (strlen(s->runner) > 0) {
+            struct passwd *pwd = getpwnam(s->runner);
+            if (pwd) {
+                initgroups(s->runner, pwd->pw_gid);
+                setgid(pwd->pw_gid);
+                setuid(pwd->pw_uid);
+            }
         }
-    }        	    
-	char path_val[512];
+        char path_val[512];
         if (strlen(s->path_env) > 0) {
             snprintf(path_val, sizeof(path_val), "PATH=%s:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", s->path_env);
         } else {
@@ -402,7 +551,7 @@ void handle_journal_command(int client_fd, int argc, char** argv) {
             if (f) {
                 char lines[512][512];
                 int total = 0;
-                while (fgets(lines[total], sizeof(lines[total]), f) && total < 512) total++;
+                while (total < 512 && fgets(lines[total], sizeof(lines[total]), f)) total++;
                 fclose(f);
 
                 int start = (flag_type == 't') ? (total > count ? total - count : 0) : 0;
@@ -423,6 +572,7 @@ void handle_journal_command(int client_fd, int argc, char** argv) {
             } else if (argc > 2) {
                 target = argv[2];
             }
+            (void)count;
 
             if (strcmp(target, "all") == 0) {
                 for (int i = 0; i < service_count; i++) {
@@ -636,6 +786,12 @@ void* handle_client(void* arg) {
 int main(int argc, char* argv[]) {
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
+
+    // Running as the initramfs /init? Switch to the real root first.
+    // The marker only exists in the initramfs staging dir, never in slapinroot.
+    if (getpid() == 1 && access("/.boxd-initramfs", F_OK) == 0) {
+        initramfs_switch_root(argv);   // only returns on failure
+    }
 
     strcpy(base_dir, (getpid() == 1) ? "/services" : ".");
     int custom_port = PORT;

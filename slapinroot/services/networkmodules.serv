@@ -5,22 +5,47 @@ autorestart=false
 enabled=true
 
 inline{
+KVER=$(uname -r)
+MODDIR="/lib/modules/$KVER"
+
 echo "[NetMods] Initializing system bus and PCIe controllers..."
 modprobe pcieport || true
-# Pcieport is NOT fatal, don't worry.
-echo "|--- if pcieport failed and stated as fatal, don't worry, it isnt fatal."
-echo ""
-echo "[NetMods] Loading standard Ethernet drivers..."
-modprobe e1000 || true
-modprobe virtio_net || true
-modprobe r8169 || true
-modprobe igb || true
 
-echo "[NetMods] Loading wireless (Wi-Fi) stack and common card drivers..."
+if [ ! -d "$MODDIR" ]; then
+    echo "[NetMods] ERROR: $MODDIR not found, nothing to load."
+    exit 0
+fi
+
+# modprobe needs modules.dep to resolve dependencies
+if [ ! -f "$MODDIR/modules.dep" ]; then
+    echo "[NetMods] modules.dep missing, running depmod..."
+    depmod -a || true
+fi
+
+echo "[NetMods] Loading wireless core stack..."
 modprobe cfg80211 || true
 modprobe mac80211 || true
-modprobe iwlwifi || true
-modprobe ath9k || true
-modprobe rtl8192cu || true
 
+echo "[NetMods] Pass 1: loading drivers matched to detected hardware..."
+find /sys/devices -name modalias -type f 2>/dev/null \
+    -exec cat {} + 2>/dev/null | sort -u | \
+    xargs -r modprobe -b -a -q 2>/dev/null || true
+
+echo "[NetMods] Pass 2: loading all Ethernet / Wi-Fi / USB network drivers..."
+count=0
+for sub in drivers/net/ethernet drivers/net/wireless drivers/net/usb; do
+    [ -d "$MODDIR/kernel/$sub" ] || continue
+    find "$MODDIR/kernel/$sub" -type f -name '*.ko*' | while read -r f; do
+        m=$(basename "$f")
+        m=${m%.zst}; m=${m%.xz}; m=${m%.gz}; m=${m%.ko}
+        modprobe -q "$m" 2>/dev/null || true
+    done
+done
+
+echo "[NetMods] Unblocking radios..."
+rfkill unblock all 2>/dev/null || true
+
+echo "[NetMods] Network interfaces now present:"
+ls /sys/class/net
+echo "[NetMods] Done."
 }
