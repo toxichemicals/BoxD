@@ -9,6 +9,8 @@ BoxD Linux is a new Linux distro featuring a base chain of it's own tools.
 1. BoxD -- A custom init system that is BLAZING fast (In its current state) (I swear it boots in like half a sec --cyberstar) 
 2. NetworkD -- A simple made from scratch network manager that can be tweaked and edited with using "box net help".
 3. Box -- A tool that has the usability of systemctl and speed and simpliticy of runit the for the user to control BoxD & NetworkD with.
+4. tape -- the package manager for installing, removing, and syncing BoxD packages.
+5. tapepack -- builds BoxD packages from a `build.me` file.
 
 # What it's got
 * Linux 7.3-rc5 -- with a bunch of stuffs
@@ -17,7 +19,7 @@ BoxD Linux is a new Linux distro featuring a base chain of it's own tools.
 * Curl
 * Fastfetch
 * Busybox
-* tapepack (package manager)
+* tape and tapepack (package manager and package builder)
 * Doas -- a drop-in-replacement for sudo. You can still use the sudo command, but it may look different.
 * Xfce4
 
@@ -25,7 +27,7 @@ BoxD Linux is a new Linux distro featuring a base chain of it's own tools.
 You shouldn't. Goofy-goober.
 
 # Build
-* ./setup.sh will handle literally the entire process of downloading & running.. provided you have the depedencies installed.
+* ./setup.sh will handle literally the entire process of downloading & running.. provided you have the depedencies installed. It fetches tape-utils at build time for tape and tapepack; set `TAPE_UTILS_REF` to build against a different branch or tag.
 # Storage Warning
 I recommend you have a very fast SSD and a boatload of storage, because this project after everything is compiled and stuffed together, is really large because of redundancies that I have to fix in the future. Folder size can get to 20gb+ --t0x1ch3m1cals
 # TO-DO: Dependencies

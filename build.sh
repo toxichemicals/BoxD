@@ -66,8 +66,6 @@ cd Tape
 cd tape
 crystal build --release tape.cr -o tape
 cd ../
-cd tapepack
-crystal build --release tapepack.cr -o tapepack
 cd ../../../
 echo "[+] Staging binaries into slapinroot..."
 #pwd # Kinda lowkey needed for debugging cuz I got confused w/ relative paths
@@ -84,8 +82,7 @@ chmod +x slapinroot/bin/box slapinroot/bin/networkd
 
 # Place tape stuffs
 cp BoxdStuff/Tape/tape/tape slapinroot/bin/tape
-cp BoxdStuff/Tape/tapepack/tapepack slapinroot/bin/tapepack
-chmod +x slapinroot/bin/tape slapinroot/bin/tapepack
+chmod +x slapinroot/bin/tape
 
 # Copy neededboot contents if they exist
 if [ -d "neededboot" ]; then
