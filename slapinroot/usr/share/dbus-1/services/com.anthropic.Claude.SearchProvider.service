@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=com.anthropic.Claude.SearchProvider
+Exec=/usr/bin/gjs -m /usr/lib/claude-desktop/resources/gnome-search-provider/searchProvider.js

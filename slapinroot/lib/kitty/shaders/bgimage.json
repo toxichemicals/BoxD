@@ -1,0 +1,20 @@
+{
+  "disable_warnings": [],
+  "entry_points": [
+    {
+      "name": "vertex_main",
+      "stage": "vertex"
+    },
+    {
+      "name": "fragment_main",
+      "stage": "fragment"
+    }
+  ],
+  "imports": [
+    "alpha_blend"
+  ],
+  "module": "",
+  "path": "bgimage.slang",
+  "specializable_variables": {},
+  "text": ""
+}

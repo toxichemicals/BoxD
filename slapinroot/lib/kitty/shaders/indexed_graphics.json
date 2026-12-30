@@ -1,0 +1,23 @@
+{
+  "disable_warnings": [],
+  "entry_points": [
+    {
+      "name": "vertex_main",
+      "stage": "vertex"
+    },
+    {
+      "name": "fragment_main",
+      "stage": "fragment"
+    }
+  ],
+  "imports": [
+    "background",
+    "blit_common"
+  ],
+  "module": "",
+  "path": "indexed_graphics.slang",
+  "specializable_variables": {
+    "is_scaled": "extern static const bool is_scaled = true;"
+  },
+  "text": ""
+}

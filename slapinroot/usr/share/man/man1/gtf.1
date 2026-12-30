@@ -1,4 +1,4 @@
-.TH GTF 1 "xorg-server 25.2.0" "X Version 11"
+.TH GTF 1 "xorg-server 21.1.26" "X Version 11"
 .SH NAME
 gtf - calculate VESA GTF mode lines
 .SH SYNOPSIS
@@ -15,9 +15,9 @@ is a utility for calculating VESA GTF modes.  Given the desired
 horizontal and vertical resolutions and refresh rate (in Hz), the parameters
 for a matching VESA GTF mode are printed out.  Two output formats are
 supported: mode lines suitable for the Xorg
-.BR xorg.conf (5)
+.B xorg.conf(5)
 file, and mode parameters suitable for the Linux
-.BR fbset (8)
+.B fbset(8)
 utility.
 
 .SH OPTIONS
@@ -32,10 +32,9 @@ default format.
 .TP 8
 .BR \-f | \-\-fbset
 Print the mode parameters in a format suitable for
-.BR fbset (8).
+.BR fbset(8) .
 .SH "SEE ALSO"
-.BR xorg.conf (5),
-.BR cvt (1)
+xorg.conf(5), cvt(1)
 .SH AUTHOR
 Andy Ritger.
 .PP

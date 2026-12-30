@@ -19,6 +19,11 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
+
+#ifdef HAVE_DIX_CONFIG_H
+#include <dix-config.h>
+#endif
+
 #ifndef _DAMAGESTR_H_
 #define _DAMAGESTR_H_
 
@@ -56,11 +61,11 @@ typedef struct _damageScrPriv {
     DamagePtr pScreenDamage;
 
     CopyWindowProcPtr CopyWindow;
-    void *_dummy1; // required in place of a removed field for ABI compatibility
+    CloseScreenProcPtr CloseScreen;
     CreateGCProcPtr CreateGC;
-    void *_dummy2; // required in place of a removed field for ABI compatibility
+    DestroyPixmapProcPtr DestroyPixmap;
     SetWindowPixmapProcPtr SetWindowPixmap;
-    void *_dummy3; // required in place of a removed field for ABI compatibility
+    DestroyWindowProcPtr DestroyWindow;
     CompositeProcPtr Composite;
     GlyphsProcPtr Glyphs;
     AddTrapsProcPtr AddTraps;
@@ -79,22 +84,22 @@ typedef struct _damageGCPriv {
     dixLookupPrivate(&(pScr)->devPrivates, damageScrPrivateKey))
 
 #define damageScrPriv(pScr) \
-    DamageScrPrivPtr    pScrPriv = damageGetScrPriv((pScr))
+    DamageScrPrivPtr    pScrPriv = damageGetScrPriv(pScr)
 
 #define damageGetPixPriv(pPix) \
     dixLookupPrivate(&(pPix)->devPrivates, damagePixPrivateKey)
 
 #define damgeSetPixPriv(pPix,v) \
-    dixSetPrivate(&(pPix)->devPrivates, damagePixPrivateKey, (v))
+    dixSetPrivate(&(pPix)->devPrivates, damagePixPrivateKey, v)
 
 #define damagePixPriv(pPix) \
-    DamagePtr	    pDamage = damageGetPixPriv((pPix))
+    DamagePtr	    pDamage = damageGetPixPriv(pPix)
 
 #define damageGetGCPriv(pGC) \
     dixLookupPrivate(&(pGC)->devPrivates, damageGCPrivateKey)
 
 #define damageGCPriv(pGC) \
-    DamageGCPrivPtr  pGCPriv = damageGetGCPriv((pGC))
+    DamageGCPrivPtr  pGCPriv = damageGetGCPriv(pGC)
 
 #define damageGetWinPriv(pWin) \
     ((DamagePtr)dixLookupPrivate(&(pWin)->devPrivates, damageWinPrivateKey))

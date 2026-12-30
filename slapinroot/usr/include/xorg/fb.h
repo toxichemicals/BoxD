@@ -30,7 +30,7 @@
 #include "scrnintstr.h"
 #include "pixmap.h"
 #include "pixmapstr.h"
-#include "regionstr.h"
+#include "region.h"
 #include "gcstruct.h"
 #include "colormap.h"
 #include "miscstruct.h"
@@ -48,11 +48,29 @@
 #define WRITE(ptr, val) ((*wfbWriteMemory)((ptr), (val), sizeof(*(ptr))))
 #define READ(ptr) ((*wfbReadMemory)((ptr), sizeof(*(ptr))))
 
+#define MEMCPY_WRAPPED(dst, src, size) do {                       \
+    size_t _i;                                                    \
+    CARD8 *_dst = (CARD8*)(dst), *_src = (CARD8*)(src);           \
+    for(_i = 0; _i < size; _i++) {                                \
+        WRITE(_dst +_i, READ(_src + _i));                         \
+    }                                                             \
+} while(0)
+
+#define MEMSET_WRAPPED(dst, val, size) do {                       \
+    size_t _i;                                                    \
+    CARD8 *_dst = (CARD8*)(dst);                                  \
+    for(_i = 0; _i < size; _i++) {                                \
+        WRITE(_dst +_i, (val));                                   \
+    }                                                             \
+} while(0)
+
 #else
 
 #define FBPREFIX(x) fb##x
 #define WRITE(ptr, val) (*(ptr) = (val))
 #define READ(ptr) (*(ptr))
+#define MEMCPY_WRAPPED(dst, src, size) memcpy((dst), (src), (size))
+#define MEMSET_WRAPPED(dst, val, size) memset((dst), (val), (size))
 
 #endif
 
@@ -68,11 +86,18 @@
 #define FB_UNIT	    (1 << FB_SHIFT)
 #define FB_MASK	    (FB_UNIT - 1)
 #define FB_ALLONES  ((FbBits) -1)
+#if GLYPHPADBYTES != 4
+#error "GLYPHPADBYTES must be 4"
+#endif
 #define FB_STIP_SHIFT	LOG2_BITMAP_PAD
 #define FB_STIP_UNIT	(1 << FB_STIP_SHIFT)
 #define FB_STIP_MASK	(FB_STIP_UNIT - 1)
 #define FB_STIP_ALLONES	((FbStip) -1)
-#define FbFullMask(n)   ((n) == FB_UNIT ? FB_ALLONES : ((((FbBits) 1) << (n)) - 1))
+#define FB_STIP_ODDSTRIDE(s)	(((s) & (FB_MASK >> FB_STIP_SHIFT)) != 0)
+#define FB_STIP_ODDPTR(p)	((((long) (p)) & (FB_MASK >> 3)) != 0)
+#define FbStipStrideToBitsStride(s) (((s) >> (FB_SHIFT - FB_STIP_SHIFT)))
+#define FbBitsStrideToStipStride(s) (((s) << (FB_SHIFT - FB_STIP_SHIFT)))
+#define FbFullMask(n)   ((n) == FB_UNIT ? FB_ALLONES : ((((FbBits) 1) << n) - 1))
 
 #if FB_SHIFT == 5
 typedef CARD32 FbBits;
@@ -86,17 +111,31 @@ typedef FbBits FbStip;
 
 typedef int FbStride;
 
+#ifdef FB_DEBUG
+extern _X_EXPORT void fbValidateDrawable(DrawablePtr d);
+extern _X_EXPORT void fbInitializeDrawable(DrawablePtr d);
+extern _X_EXPORT void fbSetBits(FbStip * bits, int stride, FbStip data);
+
+#define FB_HEAD_BITS   (FbStip) (0xbaadf00d)
+#define FB_TAIL_BITS   (FbStip) (0xbaddf0ad)
+#else
+#define fbValidateDrawable(d)
+#define fdInitializeDrawable(d)
+#endif
+
 #include "fbrop.h"
 
 #if BITMAP_BIT_ORDER == LSBFirst
 #define FbScrLeft(x,n)	((x) >> (n))
 #define FbScrRight(x,n)	((x) << (n))
+/* #define FbLeftBits(x,n)	((x) & ((((FbBits) 1) << (n)) - 1)) */
 #define FbLeftStipBits(x,n) ((x) & ((((FbStip) 1) << (n)) - 1))
-#define FbStipMoveLsb(x,s,n)	(FbStipRight ((x),(s)-(n)))
+#define FbStipMoveLsb(x,s,n)	(FbStipRight (x,(s)-(n)))
 #define FbPatternOffsetBits	0
 #else
 #define FbScrLeft(x,n)	((x) << (n))
 #define FbScrRight(x,n)	((x) >> (n))
+/* #define FbLeftBits(x,n)	((x) >> (FB_UNIT - (n))) */
 #define FbLeftStipBits(x,n) ((x) >> (FB_STIP_UNIT - (n)))
 #define FbStipMoveLsb(x,s,n)	(x)
 #define FbPatternOffsetBits	(sizeof (FbBits) - 1)
@@ -104,10 +143,14 @@ typedef int FbStride;
 
 #include "micoord.h"
 
-#define FbStipLeft(x,n)	FbScrLeft((x),(n))
-#define FbStipRight(x,n) FbScrRight((x),(n))
+#define FbStipLeft(x,n)	FbScrLeft(x,n)
+#define FbStipRight(x,n) FbScrRight(x,n)
 
-#define FbRotLeft(x,n)	FbScrLeft((x),(n)) | ((n) ? FbScrRight((x),FB_UNIT-(n)) : 0)
+#define FbRotLeft(x,n)	FbScrLeft(x,n) | (n ? FbScrRight(x,FB_UNIT-n) : 0)
+#define FbRotRight(x,n)	FbScrRight(x,n) | (n ? FbScrLeft(x,FB_UNIT-n) : 0)
+
+#define FbRotStipLeft(x,n)  FbStipLeft(x,n) | (n ? FbStipRight(x,FB_STIP_UNIT-n) : 0)
+#define FbRotStipRight(x,n)  FbStipRight(x,n) | (n ? FbStipLeft(x,FB_STIP_UNIT-n) : 0)
 
 #define FbLeftMask(x)	    ( ((x) & FB_MASK) ? \
 			     FbScrRight(FB_ALLONES,(x) & FB_MASK) : 0)
@@ -125,80 +168,96 @@ typedef int FbStride;
 #define FbStipMask(x,w)	(FbStipRight(FB_STIP_ALLONES,(x) & FB_STIP_MASK) & \
 			 FbStipLeft(FB_STIP_ALLONES,(FB_STIP_UNIT - ((x)+(w))) & FB_STIP_MASK))
 
+#define FbMaskBits(x,w,l,n,r) { \
+    n = (w); \
+    r = FbRightMask((x)+n); \
+    l = FbLeftMask(x); \
+    if (l) { \
+	n -= FB_UNIT - ((x) & FB_MASK); \
+	if (n < 0) { \
+	    n = 0; \
+	    l &= r; \
+	    r = 0; \
+	} \
+    } \
+    n >>= FB_SHIFT; \
+}
+
 #define FbByteMaskInvalid   0x10
 
 #define FbPatternOffset(o,t)  ((o) ^ (FbPatternOffsetBits & ~(sizeof (t) - 1)))
 
 #define FbPtrOffset(p,o,t)		((t *) ((CARD8 *) (p) + (o)))
-#define FbSelectPatternPart(xor,o,t)	((xor) >> (FbPatternOffset ((o),t) << 3))
-#define FbStorePart(dst,off,t,xor)	(WRITE(FbPtrOffset((dst),(off),t), \
-					 FbSelectPart((xor),(off),t)))
+#define FbSelectPatternPart(xor,o,t)	((xor) >> (FbPatternOffset (o,t) << 3))
+#define FbStorePart(dst,off,t,xor)	(WRITE(FbPtrOffset(dst,off,t), \
+					 FbSelectPart(xor,off,t)))
 #ifndef FbSelectPart
-#define FbSelectPart(x,o,t) FbSelectPatternPart((x),(o),t)
+#define FbSelectPart(x,o,t) FbSelectPatternPart(x,o,t)
 #endif
 
 #define FbMaskBitsBytes(x,w,copy,l,lb,n,r,rb) { \
-    (n) = (w); \
-    (lb) = 0; \
-    (rb) = 0; \
-    (r) = FbRightMask((x)+(n)); \
+    n = (w); \
+    lb = 0; \
+    rb = 0; \
+    r = FbRightMask((x)+n); \
     if (r) { \
 	/* compute right byte length */ \
-	if ((copy) && (((x) + (n)) & 7) == 0) { \
-	    (rb) = (((x) + (n)) & FB_MASK) >> 3; \
+	if ((copy) && (((x) + n) & 7) == 0) { \
+	    rb = (((x) + n) & FB_MASK) >> 3; \
 	} else { \
-	    (rb) = FbByteMaskInvalid; \
+	    rb = FbByteMaskInvalid; \
 	} \
     } \
-    (l) = FbLeftMask((x)); \
+    l = FbLeftMask(x); \
     if (l) { \
 	/* compute left byte length */ \
 	if ((copy) && ((x) & 7) == 0) { \
-	    (lb) = ((x) & FB_MASK) >> 3; \
+	    lb = ((x) & FB_MASK) >> 3; \
 	} else { \
-	    (lb) = FbByteMaskInvalid; \
+	    lb = FbByteMaskInvalid; \
 	} \
 	/* subtract out the portion painted by leftMask */ \
-	(n) -= FB_UNIT - ((x) & FB_MASK); \
-	if ((n) < 0) { \
-	    if ((lb) != FbByteMaskInvalid) { \
-		if ((rb) == FbByteMaskInvalid) { \
-		    (lb) = FbByteMaskInvalid; \
+	n -= FB_UNIT - ((x) & FB_MASK); \
+	if (n < 0) { \
+	    if (lb != FbByteMaskInvalid) { \
+		if (rb == FbByteMaskInvalid) { \
+		    lb = FbByteMaskInvalid; \
 		} else if (rb) { \
-		    (lb) |= ((rb) - (lb)) << (FB_SHIFT - 3); \
-		    (rb) = 0; \
+		    lb |= (rb - lb) << (FB_SHIFT - 3); \
+		    rb = 0; \
 		} \
 	    } \
-	    (n) = 0; \
-	    (l) &= (r); \
-	    (r) = 0; \
+	    n = 0; \
+	    l &= r; \
+	    r = 0; \
 	}\
     } \
-    (n) >>= FB_SHIFT; \
+    n >>= FB_SHIFT; \
 }
 
 #define FbDoLeftMaskByteRRop(dst,lb,l,and,xor) { \
     switch (lb) { \
     case (sizeof (FbBits) - 3) | (1 << (FB_SHIFT - 3)): \
-	FbStorePart((dst),sizeof (FbBits) - 3,CARD8,(xor)); \
+	FbStorePart(dst,sizeof (FbBits) - 3,CARD8,xor); \
 	break; \
     case (sizeof (FbBits) - 3) | (2 << (FB_SHIFT - 3)): \
-	FbStorePart((dst),sizeof (FbBits) - 3,CARD8,(xor)); \
-	FbStorePart((dst),sizeof (FbBits) - 2,CARD8,(xor)); \
+	FbStorePart(dst,sizeof (FbBits) - 3,CARD8,xor); \
+	FbStorePart(dst,sizeof (FbBits) - 2,CARD8,xor); \
 	break; \
     case (sizeof (FbBits) - 2) | (1 << (FB_SHIFT - 3)): \
-	FbStorePart((dst),sizeof (FbBits) - 2,CARD8,(xor)); \
+	FbStorePart(dst,sizeof (FbBits) - 2,CARD8,xor); \
 	break; \
     case sizeof (FbBits) - 3: \
-	FbStorePart((dst),sizeof (FbBits) - 3,CARD8,(xor)); \
+	FbStorePart(dst,sizeof (FbBits) - 3,CARD8,xor); \
+	/* fallthrough */ \
     case sizeof (FbBits) - 2: \
-	FbStorePart((dst),sizeof (FbBits) - 2,CARD16,(xor)); \
+	FbStorePart(dst,sizeof (FbBits) - 2,CARD16,xor); \
 	break; \
     case sizeof (FbBits) - 1: \
-	FbStorePart((dst),sizeof (FbBits) - 1,CARD8,(xor)); \
+	FbStorePart(dst,sizeof (FbBits) - 1,CARD8,xor); \
 	break; \
     default: \
-	WRITE((dst), FbDoMaskRRop(READ((dst)), (and), (xor), (l))); \
+	WRITE(dst, FbDoMaskRRop(READ(dst), and, xor, l)); \
 	break; \
     } \
 }
@@ -206,19 +265,115 @@ typedef int FbStride;
 #define FbDoRightMaskByteRRop(dst,rb,r,and,xor) { \
     switch (rb) { \
     case 1: \
-	FbStorePart((dst),0,CARD8,(xor)); \
+	FbStorePart(dst,0,CARD8,xor); \
 	break; \
     case 2: \
-	FbStorePart((dst),0,CARD16,(xor)); \
+	FbStorePart(dst,0,CARD16,xor); \
 	break; \
     case 3: \
-	FbStorePart((dst),0,CARD16,(xor)); \
-	FbStorePart((dst),2,CARD8,(xor)); \
+	FbStorePart(dst,0,CARD16,xor); \
+	FbStorePart(dst,2,CARD8,xor); \
 	break; \
     default: \
-	WRITE((dst), FbDoMaskRRop (READ((dst)), (and), (xor), (r))); \
+	WRITE(dst, FbDoMaskRRop (READ(dst), and, xor, r)); \
     } \
 }
+
+#define FbMaskStip(x,w,l,n,r) { \
+    n = (w); \
+    r = FbRightStipMask((x)+n); \
+    l = FbLeftStipMask(x); \
+    if (l) { \
+	n -= FB_STIP_UNIT - ((x) & FB_STIP_MASK); \
+	if (n < 0) { \
+	    n = 0; \
+	    l &= r; \
+	    r = 0; \
+	} \
+    } \
+    n >>= FB_STIP_SHIFT; \
+}
+
+/*
+ * These macros are used to transparently stipple
+ * in copy mode; the expected usage is with 'n' constant
+ * so all of the conditional parts collapse into a minimal
+ * sequence of partial word writes
+ *
+ * 'n' is the bytemask of which bytes to store, 'a' is the address
+ * of the FbBits base unit, 'o' is the offset within that unit
+ *
+ * The term "lane" comes from the hardware term "byte-lane" which
+ */
+
+#define FbLaneCase1(n,a,o)						\
+    if ((n) == 0x01) {							\
+	WRITE((CARD8 *) ((a)+FbPatternOffset(o,CARD8)), fgxor);		\
+    }
+
+#define FbLaneCase2(n,a,o)						\
+    if ((n) == 0x03) {							\
+	WRITE((CARD16 *) ((a)+FbPatternOffset(o,CARD16)), fgxor);	\
+    } else {								\
+	FbLaneCase1((n)&1,a,o)						\
+	FbLaneCase1((n)>>1,a,(o)+1)					\
+    }
+
+#define FbLaneCase4(n,a,o)						\
+    if ((n) == 0x0f) {							\
+	WRITE((CARD32 *) ((a)+FbPatternOffset(o,CARD32)), fgxor);	\
+    } else {								\
+	FbLaneCase2((n)&3,a,o)						\
+	FbLaneCase2((n)>>2,a,(o)+2)					\
+    }
+
+#define FbLaneCase(n,a)   FbLaneCase4(n,(CARD8 *) (a),0)
+
+/* Macros for dealing with dashing */
+
+#define FbDashDeclare	\
+    unsigned char	*__dash, *__firstDash, *__lastDash
+
+#define FbDashInit(pGC,pPriv,dashOffset,dashlen,even) {	    \
+    (even) = TRUE;					    \
+    __firstDash = (pGC)->dash;				    \
+    __lastDash = __firstDash + (pGC)->numInDashList;	    \
+    (dashOffset) %= (pPriv)->dashLength;		    \
+							    \
+    __dash = __firstDash;				    \
+    while ((dashOffset) >= ((dashlen) = *__dash))	    \
+    {							    \
+	(dashOffset) -= (dashlen);			    \
+	(even) = 1-(even);				    \
+	if (++__dash == __lastDash)			    \
+	    __dash = __firstDash;			    \
+    }							    \
+    (dashlen) -= (dashOffset);				    \
+}
+
+#define FbDashNext(dashlen) {				    \
+    if (++__dash == __lastDash)				    \
+	__dash = __firstDash;				    \
+    (dashlen) = *__dash;				    \
+}
+
+/* as numInDashList is always even, this case can skip a test */
+
+#define FbDashNextEven(dashlen) {			    \
+    (dashlen) = *++__dash;				    \
+}
+
+#define FbDashNextOdd(dashlen)	FbDashNext(dashlen)
+
+#define FbDashStep(dashlen,even) {			    \
+    if (!--(dashlen)) {					    \
+	FbDashNext(dashlen);				    \
+	(even) = 1-(even);				    \
+    }							    \
+}
+
+extern _X_EXPORT const GCOps fbGCOps;
+extern _X_EXPORT const GCFuncs fbGCFuncs;
 
 /* Framebuffer access wrapper */
 typedef FbBits(*ReadMemoryProcPtr) (const void *src, int size);
@@ -236,7 +391,7 @@ typedef void (*FinishWrapProcPtr) (DrawablePtr pDraw);
 		&wfbWriteMemory, \
 		(pDraw))
 #define fbFinishAccess(pDraw) \
-	fbGetScreenPrivate((pDraw)->pScreen)->finishWrap((pDraw))
+	fbGetScreenPrivate((pDraw)->pScreen)->finishWrap(pDraw)
 
 #else
 
@@ -251,8 +406,8 @@ fbGetScreenPrivateKey(void);
 /* private field of a screen */
 typedef struct {
 #ifdef FB_ACCESS_WRAPPER
-    SetupWrapProcPtr setupWrap;   /* driver hook to set pixmap access wrapping */
-    FinishWrapProcPtr finishWrap; /* driver hook to clean up pixmap access wrapping */
+    SetupWrapProcPtr setupWrap; /* driver hook to set pixmap access wrapping */
+    FinishWrapProcPtr finishWrap;       /* driver hook to clean up pixmap access wrapping */
 #endif
     DevPrivateKeyRec    gcPrivateKeyRec;
     DevPrivateKeyRec    winPrivateKeyRec;
@@ -269,32 +424,45 @@ typedef struct {
     unsigned int dashLength;    /* total of all dash elements */
 } FbGCPrivRec, *FbGCPrivPtr;
 
+#define fbGetGCPrivateKey(pGC)  (&fbGetScreenPrivate((pGC)->pScreen)->gcPrivateKeyRec)
+
+#define fbGetGCPrivate(pGC)	((FbGCPrivPtr)\
+				 dixLookupPrivate(&(pGC)->devPrivates, fbGetGCPrivateKey(pGC)))
+
 #define fbGetCompositeClip(pGC) ((pGC)->pCompositeClip)
+#define fbGetExpose(pGC)	((pGC)->fExpose)
+
+#define fbGetScreenPixmap(s)	((PixmapPtr) (s)->devPrivate)
 
 #define fbGetWinPrivateKey(pWin)        (&fbGetScreenPrivate(((DrawablePtr) (pWin))->pScreen)->winPrivateKeyRec)
 
 #define fbGetWindowPixmap(pWin)	((PixmapPtr)\
-				 dixLookupPrivate(&((WindowPtr)(pWin))->devPrivates, fbGetWinPrivateKey((pWin))))
+				 dixLookupPrivate(&((WindowPtr)(pWin))->devPrivates, fbGetWinPrivateKey(pWin)))
 
 #define __fbPixDrawableX(pPix)	((pPix)->drawable.x)
 #define __fbPixDrawableY(pPix)	((pPix)->drawable.y)
 
-#define __fbPixOffXWin(pPix)	(__fbPixDrawableX((pPix)) - (pPix)->screen_x)
-#define __fbPixOffYWin(pPix)	(__fbPixDrawableY((pPix)) - (pPix)->screen_y)
-#define __fbPixOffXPix(pPix)	(__fbPixDrawableX((pPix)))
-#define __fbPixOffYPix(pPix)	(__fbPixDrawableY((pPix)))
+#ifdef COMPOSITE
+#define __fbPixOffXWin(pPix)	(__fbPixDrawableX(pPix) - (pPix)->screen_x)
+#define __fbPixOffYWin(pPix)	(__fbPixDrawableY(pPix) - (pPix)->screen_y)
+#else
+#define __fbPixOffXWin(pPix)	(__fbPixDrawableX(pPix))
+#define __fbPixOffYWin(pPix)	(__fbPixDrawableY(pPix))
+#endif
+#define __fbPixOffXPix(pPix)	(__fbPixDrawableX(pPix))
+#define __fbPixOffYPix(pPix)	(__fbPixDrawableY(pPix))
 
 #define fbGetDrawablePixmap(pDrawable, pixmap, xoff, yoff) {			\
     if ((pDrawable)->type != DRAWABLE_PIXMAP) { 				\
-	(pixmap) = fbGetWindowPixmap((pDrawable));				\
-	(xoff) = __fbPixOffXWin((pixmap)); 					\
-	(yoff) = __fbPixOffYWin((pixmap)); 					\
+	(pixmap) = fbGetWindowPixmap(pDrawable);				\
+	(xoff) = __fbPixOffXWin(pixmap); 					\
+	(yoff) = __fbPixOffYWin(pixmap); 					\
     } else { 									\
 	(pixmap) = (PixmapPtr) (pDrawable);					\
-	(xoff) = __fbPixOffXPix((pixmap)); 					\
-	(yoff) = __fbPixOffYPix((pixmap)); 					\
+	(xoff) = __fbPixOffXPix(pixmap); 					\
+	(yoff) = __fbPixOffYPix(pixmap); 					\
     } 										\
-    fbPrepareAccess((pDrawable)); 						\
+    fbPrepareAccess(pDrawable); 						\
 }
 
 #define fbGetPixmapBitsData(pixmap, pointer, stride, bpp) {			\
@@ -311,14 +479,14 @@ typedef struct {
 
 #define fbGetDrawable(pDrawable, pointer, stride, bpp, xoff, yoff) { 		\
     PixmapPtr   _pPix; 								\
-    fbGetDrawablePixmap((pDrawable), _pPix, (xoff), (yoff)); 				\
-    fbGetPixmapBitsData(_pPix, (pointer), (stride), (bpp));				\
+    fbGetDrawablePixmap(pDrawable, _pPix, xoff, yoff); 				\
+    fbGetPixmapBitsData(_pPix, pointer, stride, bpp);				\
 }
 
 #define fbGetStipDrawable(pDrawable, pointer, stride, bpp, xoff, yoff) { 	\
     PixmapPtr   _pPix; 								\
-    fbGetDrawablePixmap((pDrawable), _pPix, (xoff), (yoff));				\
-    fbGetPixmapStipData(_pPix, (pointer), (stride), (bpp));				\
+    fbGetDrawablePixmap(pDrawable, _pPix, xoff, yoff);				\
+    fbGetPixmapStipData(_pPix, pointer, stride, bpp);				\
 }
 
 /*
@@ -331,13 +499,19 @@ typedef struct {
 
 #define fbDrawableEnabled(pDrawable) \
     ((pDrawable)->type == DRAWABLE_PIXMAP ? \
-     TRUE : fbWindowEnabled((WindowPtr) (pDrawable)))
+     TRUE : fbWindowEnabled((WindowPtr) pDrawable))
 
 #define FbPowerOfTwo(w)	    (((w) & ((w) - 1)) == 0)
 /*
  * Accelerated tiles are power of 2 width <= FB_UNIT
  */
-#define FbEvenTile(w)	    ((w) <= FB_UNIT && FbPowerOfTwo((w)))
+#define FbEvenTile(w)	    ((w) <= FB_UNIT && FbPowerOfTwo(w))
+
+/*
+ * fballpriv.c
+ */
+extern _X_EXPORT Bool
+fbAllocatePrivates(ScreenPtr pScreen);
 
 /*
  * fbarc.c
@@ -543,6 +717,9 @@ fbBltPlane(FbBits * src,
 /*
  * fbcmap_mi.c
  */
+extern _X_EXPORT int
+ fbListInstalledColormaps(ScreenPtr pScreen, Colormap * pmaps);
+
 extern _X_EXPORT void
  fbInstallColormap(ColormapPtr pmap);
 
@@ -557,9 +734,6 @@ fbResolveColor(unsigned short *pred,
 
 extern _X_EXPORT Bool
  fbInitializeColormap(ColormapPtr pmap);
-
-extern _X_EXPORT Bool
- mfbCreateColormap(ColormapPtr pmap);
 
 extern _X_EXPORT int
 
@@ -661,6 +835,10 @@ extern _X_EXPORT void
 
 fbPolyFillRect(DrawablePtr pDrawable,
                GCPtr pGC, int nrectInit, xRectangle *prectInit);
+
+#define fbPolyFillArc miPolyFillArc
+
+#define fbFillPolygon miFillPolygon
 
 /*
  * fbfillsp.c
@@ -765,6 +943,8 @@ extern _X_EXPORT void
 
 extern _X_EXPORT void
  fbPolySegment(DrawablePtr pDrawable, GCPtr pGC, int nseg, xSegment * pseg);
+
+#define fbPolyRectangle	miPolyRectangle
 
 /*
  * fbpict.c
@@ -919,45 +1099,6 @@ fbSolid(FbBits * dst,
         int dstX, int bpp, int width, int height, FbBits and, FbBits xor);
 
 /*
- * fbtile.c
- */
-
-extern _X_EXPORT void
-
-fbEvenTile(FbBits * dst,
-           FbStride dstStride,
-           int dstX,
-           int width,
-           int height,
-           FbBits * tile,
-           FbStride tileStride,
-           int tileHeight, int alu, FbBits pm, int xRot, int yRot);
-
-extern _X_EXPORT void
-
-fbOddTile(FbBits * dst,
-          FbStride dstStride,
-          int dstX,
-          int width,
-          int height,
-          FbBits * tile,
-          FbStride tileStride,
-          int tileWidth,
-          int tileHeight, int alu, FbBits pm, int bpp, int xRot, int yRot);
-
-extern _X_EXPORT void
-
-fbTile(FbBits * dst,
-       FbStride dstStride,
-       int dstX,
-       int width,
-       int height,
-       FbBits * tile,
-       FbStride tileStride,
-       int tileWidth,
-       int tileHeight, int alu, FbBits pm, int bpp, int xRot, int yRot);
-
-/*
  * fbutil.c
  */
 extern _X_EXPORT FbBits fbReplicatePixel(Pixel p, int bpp);
@@ -997,7 +1138,8 @@ fbCopyWindowProc(DrawablePtr pSrcDrawable,
                  int dy,
                  Bool reverse, Bool upsidedown, Pixel bitplane, void *closure);
 
-_X_EXPORT void fbCopyWindow(WindowPtr pWin, xPoint ptOldOrg, RegionPtr prgnSrc);
+extern _X_EXPORT void
+ fbCopyWindow(WindowPtr pWin, DDXPointRec ptOldOrg, RegionPtr prgnSrc);
 
 extern _X_EXPORT Bool
  fbChangeWindowAttributes(WindowPtr pWin, unsigned long mask);

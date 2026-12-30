@@ -1,0 +1,4 @@
+# tty2 service configuration for BoxD
+exec=/bin/busybox getty 38400 tty2 linux
+enabled=y
+autorestart=y

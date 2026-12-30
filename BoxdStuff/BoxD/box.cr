@@ -17,7 +17,8 @@ OptionParser.parse do |parser|
     puts "  journal -h <lines> <service|all>  - Head journal lines"
     puts "  journal -c [<lines>] <service|all>- Clear or truncate journal"
     puts "  list                              - List all loaded services"
-    puts "  net <command> [<args>]            - Interact with networkd (up, down, dhcp, ip, help)"
+    puts "  net [interfaces|up|down|dhcp|wifi-scan|wifi-connect|wifi-disconnect|help] [<args>]"
+    puts "                                    - Control NetworkD daemon (127.0.0.1:210)"
     exit
   end
 end
@@ -37,8 +38,8 @@ if ARGV[0].downcase == "net"
     client.puts(request_string)
     client.flush
 
-    while line = client.gets
-      print line + "\n"
+    client.each_line do |line|
+      puts line
     end
 
     client.close
@@ -60,8 +61,8 @@ def send_request(request)
         socket = UNIXSocket.new(path)
         socket.puts(request)
         socket.flush
-        while line = socket.gets
-          print line + "\n"
+        socket.each_line do |line|
+          puts line
         end
         socket.close
         return
@@ -76,8 +77,8 @@ def send_request(request)
   client.puts(request)
   client.flush
 
-  while line = client.gets
-    print line + "\n"
+  client.each_line do |line|
+    puts line
   end
 
   client.close
@@ -87,4 +88,3 @@ rescue ex
 end
 
 send_request(request_string)
-

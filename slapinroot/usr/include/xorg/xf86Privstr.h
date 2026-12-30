@@ -66,7 +66,7 @@ typedef struct {
 
     /* graphics part */
     ScreenPtr currentScreen;
-#ifdef CONFIG_BSD_CONSOLE
+#if defined(CSRG_BASED) || defined(__FreeBSD_kernel__)
     int consType;               /* Which console driver? */
 #endif
 
@@ -75,9 +75,11 @@ typedef struct {
     Bool vidModeEnabled;        /* VidMode extension enabled */
     Bool vidModeAllowNonLocal;  /* allow non-local VidMode
                                  * connections */
+    Bool miscModInDevEnabled;   /* Allow input devices to be
+                                 * changed */
+    Bool miscModInDevAllowNonLocal;
     Bool pmFlag;
     MessageType iglxFrom;
-    MessageType fontserverFrom;
     XF86_GlxVisuals glxVisuals;
     MessageType glxVisualsFrom;
 
@@ -95,9 +97,6 @@ typedef struct {
     Bool autoAddGPU;
     const char *debug;
     Bool autoBindGPU;
-
-    Bool singleDriver;          /* Only the first successfully probed driver adds primary screens,
-                                 * others may add GPU secondary screens only */
 } xf86InfoRec, *xf86InfoPtr;
 
 /* ISC's cc can't handle ~ of UL constants, so explicitly type cast them. */
@@ -111,7 +110,7 @@ typedef struct {
 #define XCOMP	((unsigned long) 0x00008000)
 
 /* BSD console driver types (consType) */
-#ifdef CONFIG_BSD_CONSOLE
+#if defined(CSRG_BASED) || defined(__FreeBSD_kernel__)
 #define PCCONS		   0
 #define CODRV011	   1
 #define CODRV01X	   2

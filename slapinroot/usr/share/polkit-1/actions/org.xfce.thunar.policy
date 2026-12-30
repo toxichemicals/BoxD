@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <!--
+ Policy definitions for Thunar.
+ Copyright (c) 2014 Benedikt Meurer <benny@xfce.org>
+                    Jannis Pohlmann <jannis@xfce.org>
+                    Jeffs Franks    <jcfranks@xfce.org>
+                    Nick Schermer   <nick@xfce.org>
+ -->
+  <vendor>Thunar</vendor>
+  <vendor_url>https://xfce.org/</vendor_url>
+  <icon_name>org.xfce.thunar</icon_name>
+  <action id="org.xfce.thunar">
+    <!-- SECURITY:
+ - A normal active user can run thunar without elevated rights. They
+   may wish to modify files they normally do not have read/write access
+   to. This isn't a good idea, but is common on single user systems.
+ -->
+    <description>Run Thunar as root</description>
+    <description xml:lang="zh-Hant-TW">以 root 身份執行 Thunar</description>
+    <description xml:lang="zh-Hans-CN">以 root 身份运行 Thunar</description>
+    <description xml:lang="vi">Chạy Thunar với quyền root</description>
+    <description xml:lang="vec">Inisiar Thunar cofà utente Root</description>
+    <description xml:lang="uk">Запустити Thunar з правами суперкористувача</description>
+    <description xml:lang="tr">Thunar'ı yönetici olarak çalıştır</description>
+    <description xml:lang="th">เรียกทำงาน Thunar ในฐานะ root</description>
+    <description xml:lang="sv">Kör Thunar som root</description>
+    <description xml:lang="sr-Cyrl">Покрени Тунара са кореним овлашћењима</description>
+    <description xml:lang="sq">Xhirojeni Thunar-in si rrënjë</description>
+    <description xml:lang="sl">Zaženi Thunar kot skrbnik</description>
+    <description xml:lang="sk">Spustiť Thunar ako root</description>
+    <description xml:lang="ru">Запустить Thunar от суперпользователя</description>
+    <description xml:lang="ro">Rulează Thunar ca root</description>
+    <description xml:lang="pt">Executar Thunar como root</description>
+    <description xml:lang="pt-BR">Executar Thunar como root</description>
+    <description xml:lang="pl">Uruchom program Thunar jako root</description>
+    <description xml:lang="oc">Aviar Thunar en tant que root</description>
+    <description xml:lang="nn">Køyr Thunar som administrator</description>
+    <description xml:lang="nl">Thunar draaien met rootbevoegdheid</description>
+    <description xml:lang="nb">Kjør Thunar som root</description>
+    <description xml:lang="ms">Jalankan Thunar sebagai root</description>
+    <description xml:lang="lt">Vykdyti Thunar administratoriaus teisėmis</description>
+    <description xml:lang="lo">ຣັນ Thunar ໃນຖານະ root</description>
+    <description xml:lang="ko">Root 권한으로 Thunar 작동</description>
+    <description xml:lang="kk-Cyrl">Thunar-ды әкімші ретінде орындау</description>
+    <description xml:lang="ka">Thunar-ის გაშვება root მომხმარებლით</description>
+    <description xml:lang="ja">root で Thunar を起動</description>
+    <description xml:lang="it">Esegui Thunar come utente root</description>
+    <description xml:lang="is">Keyra Thunar sem kerfisstjóri (root)</description>
+    <description xml:lang="ie">Lansar Thunar quam li superusator</description>
+    <description xml:lang="id">Jalankan Thunar sebagai root</description>
+    <description xml:lang="hy">Գործարկել Thunar֊ը արմատային հաշվով</description>
+    <description xml:lang="hye">Գործարկել Thunar֊ը արմատային հաշուով</description>
+    <description xml:lang="hy-AM">Գործարկել Thunar֊ը արմատային հաշուով</description>
+    <description xml:lang="hu">A Thunar futtatása rendszergazdaként</description>
+    <description xml:lang="hr">Pokreni Thunar kao root korisnik</description>
+    <description xml:lang="he">הרץ את Thunar בתור שורש</description>
+    <description xml:lang="gl">Executar Thunar como superusuario</description>
+    <description xml:lang="fr">Exécuter Thunar en tant qu’administrateur</description>
+    <description xml:lang="fi">Käynnistä Thunar pääkäyttäjänä</description>
+    <description xml:lang="fa-IR">اجرای Thunar به عنوان ریشه</description>
+    <description xml:lang="eu">Exekutatu Thunar root gisa</description>
+    <description xml:lang="et">Käivita Thunar juurkasutajana</description>
+    <description xml:lang="es">Ejecutar Thunar como superusuario</description>
+    <description xml:lang="en-GB">Run Thunar as root</description>
+    <description xml:lang="en-AU">Run Thunar as root</description>
+    <description xml:lang="el">Εκτέλεση του Thunar ως διαχειριστής</description>
+    <description xml:lang="de">Thunar als Systemverwalter starten</description>
+    <description xml:lang="da">Kør Thunar som root</description>
+    <description xml:lang="cs">Spustit Thunar jako root</description>
+    <description xml:lang="ca">Executa el Thunar com a administrador</description>
+    <description xml:lang="bg">Стартирай Thunar като администратор</description>
+    <description xml:lang="be-Cyrl">Запусціць Thunar ад root</description>
+    <description xml:lang="ast">Executar Thunar como root</description>
+    <description xml:lang="ar">شغل ثونار كجذر</description>
+    <message>Authentication is required to run Thunar as root.</message>
+    <message xml:lang="zh-Hant-TW">要以 root 身份執行 Thunar 需要認證。</message>
+    <message xml:lang="zh-Hans-CN">以 root 身份运行 Thunar 时，需要进行身份验证。</message>
+    <message xml:lang="vi">Xác thực được yêu cầu để chạy Thunar với quyền root.</message>
+    <message xml:lang="vec">Ze necesàrio autentifegarse par inisiar Thunar cofà aministrador (root)</message>
+    <message xml:lang="uk">Вимагається розпізнавання для запуску Thunar з правами суперкористувача.</message>
+    <message xml:lang="tr">Thunar'ı yönetici olarak çalıştırmak için kimlik doğrulaması gerekli</message>
+    <message xml:lang="th">ต้องยืนยันตัวบุคคลก่อนเรียกทำงาน Thunar ในฐานะ root</message>
+    <message xml:lang="sv">Autentisering krävs för att köra Thunar som root.</message>
+    <message xml:lang="sr-Cyrl">Потребна је потврда овлашћења ради покретања Тунара под кореним овлашћењима.</message>
+    <message xml:lang="sq">Që të xhirohet Thunar-i si rrënjë, lypset mirëfilltësim.</message>
+    <message xml:lang="sl">Za zagon programa Thunar s skrbniškimi pravicami je potrebna overitev.</message>
+    <message xml:lang="sk">Na spustenie Thunaru ako root je potrebná autentifikácia.</message>
+    <message xml:lang="ru">Требуется аутентификация для запуска Thunar от суперпользователя</message>
+    <message xml:lang="ro">Pentru a rula Thunar ca root este necesară autentificarea.</message>
+    <message xml:lang="pt">Autenticação necessária para executar Thunar como root.</message>
+    <message xml:lang="pt-BR">A autenticação é necessária para executar o Thunar como root.</message>
+    <message xml:lang="pl">Wymagane jest uwierzytelnienie, aby uruchomić program Thunar jako użytkownik root.</message>
+    <message xml:lang="oc">Una autentificacion es requesida per aviar Thunar en tant que root.</message>
+    <message xml:lang="nn">Autentisering krevst for å køyra Thunar som superbrukar</message>
+    <message xml:lang="nl">Authenticatie is vereist om Thunar met rootbevoegdheid te draaien.</message>
+    <message xml:lang="nb">Identitetsbekreftelse kreves for å kjøre Thunar som root.</message>
+    <message xml:lang="ms">Pengesahihan diperlukan untuk jalankan Thunar sebagai root.</message>
+    <message xml:lang="lt">Thunar vykdymui administratoriaus teisėmis, reikalingas tapatybės nustatymas.</message>
+    <message xml:lang="lo">ຕ້ອງມີການຢືນຢັນຕົວຕົນເພື່ອຣັນ Thunar ໃນຖານະ root.</message>
+    <message xml:lang="ko">Root 권한으로 Thunar를 작동하려면 인증이 필요합니다.</message>
+    <message xml:lang="kk-Cyrl">Thunar-ды әкімші ретінде орындау үшін аутентификация керек.</message>
+    <message xml:lang="ka">Thunar-ის root მომხმარებლით გასაშვებად ავთენტიკაცია გჭირდებათ.</message>
+    <message xml:lang="ja">root で Thunar を起動するには認証が必要です。</message>
+    <message xml:lang="it">Per eseguire Thunar come utente root è richiesta l'autenticazione.</message>
+    <message xml:lang="is">Auðkenningar er krafist til að keyra Thunar sem kerfisstjóri (root)</message>
+    <message xml:lang="ie">Autentification es besonat por lansar Thunar quam li superusator.</message>
+    <message xml:lang="id">Otentikasi diperlukan untuk menjalankan Thunar sebagai root.</message>
+    <message xml:lang="hy">Պահանջվում է վավերացում Thunar֊ը արմատային հաշվով բացելու համար։</message>
+    <message xml:lang="hye">Պահանջուում է վաւերացում Thunar֊ը արմատային հաշուով բացելու համար։</message>
+    <message xml:lang="hy-AM">Պահանջուում է վաւերացում Thunar֊ը արմատային հաշուով բացելու համար։</message>
+    <message xml:lang="hu">A Thunar rendszergazdai futtatásához hitelesítés szükséges.</message>
+    <message xml:lang="hr">Potrebna je provjera za pokretanje Thunara kao root.</message>
+    <message xml:lang="he">נדרש אימות כדי להריץ את Thunar בתור שורש.</message>
+    <message xml:lang="gl">Requírese autenticación para executar Thunar como administrador.</message>
+    <message xml:lang="fr">Une authentification est requise pour exécuter Thunar en tant qu’administrateur.</message>
+    <message xml:lang="fi">Jotta Thunar voidaan käynnistää pääkäyttäjän oikeuksin, todennus tarvitaan.</message>
+    <message xml:lang="fa-IR">برای اجرای Thunar به عنوان ریشه، تایید هویت اجباری ست.</message>
+    <message xml:lang="eu">Autentifikazio beharrezkoa da Thunar root gisa exekutatzeko</message>
+    <message xml:lang="et">Thunari käivitamiseks juurkasutajana on vajalik autentimine.</message>
+    <message xml:lang="es">Es necesario autentificarse para iniciar Thunar como administrador (root).</message>
+    <message xml:lang="en-GB">Authentication is required to run Thunar as root.</message>
+    <message xml:lang="en-AU">Authentication is required to run Thunar as root.</message>
+    <message xml:lang="el">Απαιτείται πιστοποίηση για την εκκίνηση του Thunar με δικαιώματα διαχειριστή.</message>
+    <message xml:lang="de">Legitimierung wird benötigt, um Thunar als Systemverwalter zu starten.</message>
+    <message xml:lang="da">Der kræves autentifikation for at køre Thunar som root.</message>
+    <message xml:lang="cs">Pro spuštění aplikace Thunar jako root se vyžaduje autentizace.</message>
+    <message xml:lang="ca">Cal autenticació per executar Thunar com a root.</message>
+    <message xml:lang="bg">Изисква се удостоверяване за да стартирате Thunar като администратор</message>
+    <message xml:lang="be-Cyrl">Для запуску Thunar ад root патрабуецца аўтэнтыфікацыя.</message>
+    <message xml:lang="ast">Ríquese l'autenticación pa executar Thunar como root.</message>
+    <message xml:lang="ar">التحقق مطلوب لتشغيل ثونار كجذر</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/thunar</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

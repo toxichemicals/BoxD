@@ -1,0 +1,25 @@
+{
+  "disable_warnings": [],
+  "entry_points": [
+    {
+      "name": "vertex_main",
+      "stage": "vertex"
+    },
+    {
+      "name": "fragment_main",
+      "stage": "fragment"
+    }
+  ],
+  "imports": [
+    "utils",
+    "alpha_blend",
+    "blit_common"
+  ],
+  "module": "",
+  "path": "graphics.slang",
+  "specializable_variables": {
+    "is_alpha_mask": "extern static const bool is_alpha_mask = false;",
+    "texture_is_not_premultiplied": "extern static const bool texture_is_not_premultiplied = true;"
+  },
+  "text": ""
+}

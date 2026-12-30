@@ -1,0 +1,870 @@
+#!/usr/bin/env python
+# License: GPLv3 Copyright: 2020, Kovid Goyal <kovid at kovidgoyal.net>
+
+import weakref
+from collections import deque
+from collections.abc import Iterator, Sequence
+from contextlib import suppress
+from itertools import count
+from typing import Any, Deque, Union
+
+from .fast_data_types import Color, get_options
+from .types import DockScope, DockSpec, OverlayType, WindowGeometry
+from .typing_compat import EdgeLiteral, TabType, WindowType
+
+WindowOrId = Union[WindowType, int]
+group_id_counter = count(start=1)
+
+
+def reset_group_id_counter() -> None:
+    global group_id_counter
+    group_id_counter = count(start=1)
+
+
+def wrap_increment(val: int, num: int, delta: int) -> int:
+    mult = -1 if delta < 0 else 1
+    delta = mult * (abs(delta) % num)
+    return (val + num + delta) % num
+
+
+def collapsed_margin(margin: int, edge: EdgeLiteral) -> int:
+    """
+    The part of margin used by a window when margins are collapsed. Neighboring
+    windows contribute the halves of their margins to the gap between them, so
+    the gap equals the margin rather than twice the margin. The other half is
+    supplied at the edges of the layout area by the layout.
+    """
+    return (margin + 1) // 2 if edge in ('left', 'top') else margin // 2
+
+
+def compensatory_padding_away_from_title_bar(geom: WindowGeometry, title_bar_at_top: bool) -> WindowGeometry:
+    """
+    Move the compensatory padding from the title bar side of the window to the
+    other side, so that the title bar is always at the same distance from the
+    window border.
+    """
+    s, c = geom.spaces, geom.compensatory
+    if title_bar_at_top:
+        if not (d := c.top):
+            return geom
+        spaces, compensatory = s._replace(top=s.top - d, bottom=s.bottom + d), c._replace(top=0, bottom=c.bottom + d)
+        d = -d
+    else:
+        if not (d := c.bottom):
+            return geom
+        spaces, compensatory = s._replace(top=s.top + d, bottom=s.bottom - d), c._replace(top=c.top + d, bottom=0)
+    return geom._replace(top=geom.top + d, bottom=geom.bottom + d, spaces=spaces, compensatory=compensatory)
+
+
+class WindowGroup:
+    def __init__(self, dock: DockSpec | None = None, dock_scope: DockScope = 'tab') -> None:
+        self.windows: list[WindowType] = []
+        self.id = next(group_id_counter)
+        # Set when this group is itself docked to an edge of its owner group, tab or OS window
+        self.dock = dock
+        # What this group is docked to, only meaningful when dock is set
+        self.dock_scope: DockScope = dock_scope
+        # The groups docked to the edges of this group, outermost first
+        self.docks: list[WindowGroup] = []
+        # The geometry the layout allocated to this group, includes the area of its docks
+        self.allocated_geometry: WindowGeometry | None = None
+
+    def __repr__(self) -> str:
+        return f'WindowGroup(id={self.id}, windows={", ".join(str(w.id) for w in self.windows)})'
+
+    def __len__(self) -> int:
+        return len(self.windows)
+
+    def __bool__(self) -> bool:
+        return bool(self.windows)
+
+    def __iter__(self) -> Iterator[WindowType]:
+        return iter(self.windows)
+
+    def __contains__(self, window: WindowType) -> bool:
+        for w in self.windows:
+            if w is window:
+                return True
+        return False
+
+    def has_window_id(self, wid: int) -> bool:
+        for w in self.windows:
+            if w.id == wid:
+                return True
+        return False
+
+    @property
+    def needs_attention(self) -> bool:
+        for w in self.windows:
+            if w.needs_attention:
+                return True
+        return False
+
+    @property
+    def main_window_id(self) -> int:
+        for w in reversed(self.windows):
+            if w.overlay_type is OverlayType.main:
+                return w.id
+        return self.windows[0].id if self.windows else 0
+
+    @property
+    def active_window_id(self) -> int:
+        return self.windows[-1].id if self.windows else 0
+
+    def add_window(self, window: WindowType, head_of_group: bool = False) -> None:
+        if head_of_group:
+            self.windows.insert(0, window)
+        else:
+            self.windows.append(window)
+
+    def move_window_to_top_of_group(self, window: WindowType) -> bool:
+        try:
+            idx = self.windows.index(window)
+        except ValueError:
+            return False
+        if idx == len(self.windows) - 1:
+            return False
+        del self.windows[idx]
+        self.windows.append(window)
+        return True
+
+    def remove_window(self, window: WindowType) -> None:
+        with suppress(ValueError):
+            self.windows.remove(window)
+
+    def serialize_state(self) -> dict[str, Any]:
+        ans: dict[str, Any] = {
+            'id': self.id,
+            'windows': tuple(w.serialize_state() for w in self.windows),
+        }
+        if self.dock is not None:
+            ans['dock'] = self.dock_as_dict()
+        if self.docks:
+            ans['docks'] = [d.serialize_state() for d in self.docks]
+        return ans
+
+    def serialize_layout_state(self) -> dict[str, Any]:
+        return {
+            'id': self.id,
+            'window_ids': tuple(w.id for w in self.windows),
+        }
+
+    def unserialize_layout_state(self, window_ids: Sequence[int]) -> None:
+        order_map = {wid: i for i, wid in enumerate(window_ids)}
+
+        def sort_key(w: WindowType) -> int:
+            return order_map.get(w.id, -1)
+
+        self.windows.sort(key=sort_key)
+
+    def as_simple_dict(self) -> dict[str, Any]:
+        ans: dict[str, Any] = {
+            'id': self.id,
+            'windows': [w.id for w in self.windows],
+        }
+        if self.dock is not None:
+            ans['dock'] = self.dock_as_dict()
+        if self.docks:
+            ans['docks'] = [d.id for d in self.docks]
+        return ans
+
+    def dock_as_dict(self) -> dict[str, Any]:
+        ans = self.dock.as_dict() if self.dock is not None else {}
+        ans['scope'] = self.dock_scope
+        return ans
+
+    def decoration(self, which: EdgeLiteral, border_mult: int = 1, is_single_window: bool = False) -> int:
+        if not self.windows:
+            return 0
+        w = self.windows[0]
+        margin = w.effective_margin(which)
+        if get_options().collapse_window_margins:
+            margin = collapsed_margin(margin, which)
+        return margin + w.effective_border() * border_mult + w.effective_padding(which)
+
+    def effective_padding(self, which: EdgeLiteral) -> int:
+        if not self.windows:
+            return 0
+        w = self.windows[0]
+        return w.effective_padding(which)
+
+    def effective_border(self) -> int:
+        if not self.windows:
+            return 0
+        w = self.windows[0]
+        return w.effective_border()
+
+    def set_geometry(self, geom: WindowGeometry) -> None:
+        "Called by layouts to allocate an area to this group. When the group has docks, the area is shared with them."
+        self.allocated_geometry = geom
+        if not self.docks:
+            self.set_content_geometry(geom)
+
+    def set_content_geometry(self, geom: WindowGeometry) -> None:
+        if self.windows and self.windows[0].show_title_bar and geom.ynum > 1:
+            geom = compensatory_padding_away_from_title_bar(geom, get_options().window_title_bar == 'top')
+        for w in self.windows:
+            w.set_geometry(geom)
+
+    @property
+    def default_bg(self) -> Color:
+        if self.windows:
+            w = self.windows[-1]
+            return w.screen.color_profile.default_bg or get_options().background
+        return get_options().background
+
+    @property
+    def geometry(self) -> WindowGeometry | None:
+        if self.windows:
+            w = self.windows[-1]
+            return w.geometry
+        return None
+
+    @property
+    def is_visible_in_layout(self) -> bool:
+        if self.windows:
+            w = self.windows[-1]
+            return w.is_visible_in_layout
+        return False
+
+
+class WindowList:
+    force_show_title_bars: bool = False
+
+    def __init__(self, tab: TabType, os_window_docks: list[WindowGroup] | None = None) -> None:
+        self.all_windows: list[WindowType] = []
+        self.id_map: dict[int, WindowType] = {}
+        # The normal window groups, these are the only groups layouts arrange
+        self.groups: list[WindowGroup] = []
+        # Groups docked to the edges of the tab, outermost first
+        self.tab_docks: list[WindowGroup] = []
+        # Groups docked to the edges of the OS window, outermost first. This
+        # list is shared by all the tabs in an OS window, so that every tab
+        # reserves space for them. Their windows are present only in the tab
+        # that hosts them, which is the active tab, see TabManager.
+        self.os_window_docks: list[WindowGroup] = [] if os_window_docks is None else os_window_docks
+        self.hosts_os_window_docks = False
+        # Docks whose owner group has been removed, kept until their windows are closed
+        self.orphaned_docks: list[WindowGroup] = []
+        self._active_group_idx: int = -1
+        # Non-zero when a docked group has the focus. In that case,
+        # _active_group_idx refers to the normal group that was last active.
+        self._active_dock_id: int = 0
+        self.active_group_history: Deque[int] = deque((), 64)
+        self.tabref = weakref.ref(tab)
+
+    def __len__(self) -> int:
+        return len(self.all_windows)
+
+    def __bool__(self) -> bool:
+        return bool(self.all_windows)
+
+    def __iter__(self) -> Iterator[WindowType]:
+        return iter(self.all_windows)
+
+    def __contains__(self, window: WindowOrId) -> bool:
+        q = window if isinstance(window, int) else window.id
+        return q in self.id_map
+
+    def serialize_state(self) -> dict[str, Any]:
+        return {
+            'active_group_idx': self.active_group_idx,
+            'active_group_history': list(self.active_group_history),
+            'window_groups': [g.serialize_state() for g in self.groups],
+            'tab_docks': [g.serialize_state() for g in self.tab_docks],
+            'os_window_docks': [g.serialize_state() for g in self.hosted_os_window_docks()],
+        }
+
+    def serialize_layout_state(self) -> dict[str, Any]:
+        return {
+            'active_group_idx': self.active_group_idx,
+            'active_group_history': list(self.active_group_history),
+            'window_groups': [g.serialize_layout_state() for g in self.groups],
+        }
+
+    def unserialize_layout_state(self, state: dict[str, Any], window_id_map: dict[int, int], apply: bool = True) -> dict[int, int] | None:
+        """
+        Returns a map of serialized group id to current group id. With apply=False the
+        map is computed but the window list is left unchanged, so that the state of
+        several layouts can be restored while only one of them orders the windows.
+        """
+        # Docked windows are not part of the layout state
+        if not {w.id for g in self.groups for w in g}.issubset(window_id_map.values()):
+            # some window in this collection does not correspond to a
+            # serialized window
+            return None
+        ans = {}
+        gmap = {g.id: g for g in self.groups}
+        present_wids_map = {g.id: {w.id for w in g} for g in self.groups}
+
+        def unmapped_group_having_subset_of_windows(wids: Sequence[int]) -> Iterator[WindowGroup]:
+            mapped_wids = set()
+            for wid in wids:
+                new_wid = window_id_map.get(wid)
+                if new_wid is not None:
+                    mapped_wids.add(new_wid)
+            for gid in tuple(gmap):
+                present_wids = present_wids_map[gid]
+                if present_wids.issubset(mapped_wids):
+                    yield gmap.pop(gid)
+                    break
+
+        for wg in state['window_groups']:
+            old_group_id = wg['id']
+            for group in unmapped_group_having_subset_of_windows(wg['window_ids']):
+                ans[old_group_id] = group.id
+        # check that all the groups present were also in the serialized state.
+        # there could have been extra windows/groups in the serialized state,
+        # we ignore them.
+        if len(ans) != len(self.groups):
+            return None
+        if not apply:
+            return ans
+        gmap = {g.id: g for g in self.groups}
+        groups = []
+        for wg in state['window_groups']:
+            old_group_id = wg['id']
+            if new_group_id := ans.get(old_group_id):
+                groups.append(g := gmap[new_group_id])
+                new_window_ids = []
+                for old_window_id in wg['window_ids']:
+                    if new_window_id := window_id_map.get(old_window_id):
+                        new_window_ids.append(new_window_id)
+                g.unserialize_layout_state(new_window_ids)
+        active_group = self.active_main_group
+        self.groups = groups
+        if active_group is not None:
+            for i, g in enumerate(self.groups):
+                if g is active_group:
+                    self._active_group_idx = i
+                    break
+        history = []
+        for old_wid in state['active_group_history']:
+            if new_wid := window_id_map.get(old_wid):
+                history.append(new_wid)
+        self.active_group_history = deque(history, 64)
+        return ans
+
+    @property
+    def active_group_idx(self) -> int:
+        "The index of the active normal group. When a dock has focus, this is the normal group that was last active."
+        return self._active_group_idx
+
+    @property
+    def active_window_history(self) -> list[int]:
+        ans = []
+        seen = set()
+        gid_map = {g.id: g for g in self.iter_all_groups()}
+        for gid in self.active_group_history:
+            g = gid_map.get(gid)
+            if g is not None:
+                w = g.active_window_id
+                if w > 0 and w not in seen:
+                    seen.add(w)
+                    ans.append(w)
+        return ans
+
+    def notify_on_active_window_change(self, old_active_window: WindowType | None, new_active_window: WindowType | None) -> None:
+        if old_active_window is not None:
+            old_active_window.focus_changed(False)
+        if new_active_window is not None:
+            new_active_window.focus_changed(True)
+        tab = self.tabref()
+        if tab is not None:
+            tab.active_window_changed()
+
+    def _push_to_history(self, g: WindowGroup | None) -> None:
+        if g is not None:
+            with suppress(ValueError):
+                self.active_group_history.remove(g.id)
+            self.active_group_history.append(g.id)
+
+    def set_active_group_idx(self, i: int, notify: bool = True) -> bool:
+        changed = False
+        if 0 <= i < len(self.groups) and (i != self._active_group_idx or self._active_dock_id):
+            old_active_window = self.active_window
+            self._push_to_history(self.active_group)
+            self._active_group_idx = i
+            self._active_dock_id = 0
+            new_active_window = self.active_window
+            if old_active_window is not new_active_window:
+                if notify:
+                    self.notify_on_active_window_change(old_active_window, new_active_window)
+                changed = True
+        return changed
+
+    def _set_active_dock(self, dock: WindowGroup, notify: bool = True) -> bool:
+        if dock.dock is None or not dock.dock.focusable or dock.id == self._active_dock_id:
+            return False
+        old_active_window = self.active_window
+        self._push_to_history(self.active_group)
+        self._active_dock_id = dock.id
+        # A docked group is part of its owner, so focusing it makes the owner
+        # the active normal group
+        if (owner := self.dock_owner(dock)) is not None:
+            self._active_group_idx = self.groups.index(owner)
+        new_active_window = self.active_window
+        if old_active_window is not new_active_window:
+            if notify:
+                self.notify_on_active_window_change(old_active_window, new_active_window)
+            return True
+        return False
+
+    def _set_active_group(self, g: WindowGroup, notify: bool = True) -> bool:
+        if g.dock is not None:
+            return self._set_active_dock(g, notify)
+        for i, q in enumerate(self.groups):
+            if q is g:
+                return self.set_active_group_idx(i, notify)
+        return False
+
+    def set_active_group(self, group_id: int) -> bool:
+        if (g := self.group_for_id(group_id)) is not None:
+            return self._set_active_group(g)
+        return False
+
+    def change_tab(self, tab: TabType) -> None:
+        self.tabref = weakref.ref(tab)
+
+    def iter_windows_with_visibility(self) -> Iterator[tuple[WindowType, bool]]:
+        for g in self.groups:
+            aw = g.active_window_id
+            for window in g:
+                yield window, window.id == aw
+
+    def iter_all_layoutable_groups(self, only_visible: bool = False) -> Iterator[WindowGroup]:
+        return iter(g for g in self.groups if g.is_visible_in_layout) if only_visible else iter(self.groups)
+
+    def iter_dock_groups(self, only_visible: bool = False) -> Iterator[WindowGroup]:
+        "Iterate over the tab docks, the docks of every normal group and the OS window docks, if hosted"
+        for d in self.tab_docks:
+            if not only_visible or d.is_visible_in_layout:
+                yield d
+        for g in self.groups:
+            for d in g.docks:
+                if not only_visible or d.is_visible_in_layout:
+                    yield d
+        for d in self.hosted_os_window_docks():
+            if not only_visible or d.is_visible_in_layout:
+                yield d
+
+    @property
+    def has_docks(self) -> bool:
+        """
+        True if any docks are shown alongside the windows of the layout. The OS
+        window docks count even when this list does not host them, as every tab
+        in the OS window reserves space for them. Docks of groups hidden by the
+        layout count too, so that the spacing of windows does not change when
+        switching between groups. Orphaned docks are hidden and do not count.
+        """
+        return bool(self.os_window_docks or self.tab_docks) or any(g.docks for g in self.groups)
+
+    def hosted_os_window_docks(self) -> Sequence[WindowGroup]:
+        "The OS window docks if this list hosts them, outermost first"
+        return self.os_window_docks if self.hosts_os_window_docks else ()
+
+    def is_os_window_dock(self, group: WindowGroup) -> bool:
+        return any(g is group for g in self.os_window_docks)
+
+    def is_in_os_window_dock(self, window: WindowType) -> bool:
+        return any(window in g for g in self.hosted_os_window_docks())
+
+    def iter_os_window_dock_windows(self) -> Iterator[WindowType]:
+        "The windows of the OS window docks, if this list hosts them"
+        for g in self.hosted_os_window_docks():
+            yield from g
+
+    def iter_tab_windows(self) -> Iterator[WindowType]:
+        "All windows except those in the OS window docks, which do not belong to any one tab"
+        dock_windows = {w.id for w in self.iter_os_window_dock_windows()}
+        for w in self.all_windows:
+            if w.id not in dock_windows:
+                yield w
+
+    @property
+    def has_tab_windows(self) -> bool:
+        return next(self.iter_tab_windows(), None) is not None
+
+    def release_os_window_docks(self) -> list[WindowType]:
+        """
+        Remove the windows of the OS window docks from this list, when it hosts
+        them. Their groups remain, as they are shared by all tabs in the OS window.
+        Returns the removed windows. Does not send focus change notifications.
+        """
+        if not self.hosts_os_window_docks:
+            return []
+        ans = list(self.iter_os_window_dock_windows())
+        self.hosts_os_window_docks = False
+        if self._active_dock_id and any(g.id == self._active_dock_id for g in self.os_window_docks):
+            self._active_dock_id = 0
+        for w in ans:
+            with suppress(ValueError):
+                self.all_windows.remove(w)
+            self.id_map.pop(w.id, None)
+        return ans
+
+    def adopt_os_window_docks(self) -> list[WindowType]:
+        "Add the windows of the OS window docks to this list. Returns the added windows."
+        ans: list[WindowType] = []
+        self.hosts_os_window_docks = True
+        for w in self.iter_os_window_dock_windows():
+            if w.id not in self.id_map:
+                self.all_windows.append(w)
+                self.id_map[w.id] = w
+                ans.append(w)
+        return ans
+
+    def iter_all_groups(self) -> Iterator[WindowGroup]:
+        yield from self.groups
+        yield from self.iter_dock_groups()
+        yield from self.orphaned_docks
+
+    def iter_visible_groups(self) -> Iterator[WindowGroup]:
+        "All visible groups, normal and docked"
+        yield from self.iter_all_layoutable_groups(only_visible=True)
+        yield from self.iter_dock_groups(only_visible=True)
+
+    def dock_owner(self, dock: WindowGroup) -> WindowGroup | None:
+        "The normal group a dock belongs to, or None for tab and OS window docks"
+        for g in self.groups:
+            for d in g.docks:
+                if d is dock:
+                    return g
+        return None
+
+    def main_window_for(self, window: WindowType) -> WindowType | None:
+        "The window itself if it is a normal window, otherwise the active window of the normal group nearest to the dock"
+        g = self.group_for_window(window)
+        if g is None or g.dock is None:
+            return window if g is not None else None
+        owner = self.dock_owner(g) or self.active_main_group
+        return None if owner is None else self.id_map.get(owner.active_window_id)
+
+    def iter_windows_with_number(self, only_visible: bool = True) -> Iterator[tuple[int, WindowType]]:
+        for i, g in enumerate(self.groups):
+            if not only_visible or g.is_visible_in_layout:
+                aw = g.active_window_id
+                for window in g:
+                    if window.id == aw:
+                        yield i, window
+                        break
+        # Focusable docks are numbered after the normal groups
+        num = len(self.groups)
+        for g in self.iter_dock_groups():
+            if g.dock is not None and g.dock.focusable and (not only_visible or g.is_visible_in_layout):
+                if (w := self.id_map.get(g.active_window_id)) is not None:
+                    yield num, w
+                    num += 1
+
+    def _most_recent_main_group_idx(self) -> int:
+        gid_map = {g.id: i for i, g in enumerate(self.groups)}
+        for gid in reversed(self.active_group_history):
+            if (x := gid_map.get(gid)) is not None:
+                return x
+        return len(self.groups) - 1
+
+    def make_previous_group_active(self, which: int = 1, notify: bool = True) -> None:
+        which = max(1, which)
+        gid_map = {g.id: g for g in self.groups}
+        for d in self.iter_dock_groups():
+            if d.dock is not None and d.dock.focusable:
+                gid_map[d.id] = d
+        num = len(self.active_group_history)
+        for i in range(num):
+            idx = num - i - 1
+            gid = self.active_group_history[idx]
+            x = gid_map.get(gid)
+            if x is not None:
+                which -= 1
+                if which < 1:
+                    self._set_active_group(x, notify=notify)
+                    return
+        self.set_active_group_idx(len(self.groups) - 1, notify=notify)
+
+    @property
+    def num_groups(self) -> int:
+        return len(self.groups)
+
+    def window_for_id(self, x: int) -> WindowType | None:
+        return self.id_map.get(x)
+
+    def group_for_window(self, x: WindowOrId) -> WindowGroup | None:
+        q = self.id_map[x] if isinstance(x, int) else x
+        for g in self.iter_all_groups():
+            if q in g:
+                return g
+        return None
+
+    def dock_for_window_id(self, window_id: int) -> WindowGroup | None:
+        "The docked group containing the window, None if the window is not docked or not in this list"
+        if (w := self.id_map.get(window_id)) is not None and (g := self.group_for_window(w)) is not None and g.dock is not None:
+            return g
+        return None
+
+    def group_for_id(self, gid: int) -> WindowGroup | None:
+        for g in self.iter_all_groups():
+            if g.id == gid:
+                return g
+        return None
+
+    def group_idx_for_window(self, x: WindowOrId) -> int | None:
+        "The index of the normal group containing the window, None for docked windows"
+        q = self.id_map[x] if isinstance(x, int) else x
+        for i, g in enumerate(self.groups):
+            if q in g:
+                return i
+        return None
+
+    def move_window_to_top_of_group(self, window: WindowType) -> bool:
+        g = self.group_for_window(window)
+        if g is None:
+            return False
+        before = self.active_window
+        if not g.move_window_to_top_of_group(window):
+            return False
+        after = self.active_window
+        changed = before is not after
+        if changed:
+            self.notify_on_active_window_change(before, after)
+        return changed
+
+    def windows_in_group_of(self, x: WindowOrId) -> Iterator[WindowType]:
+        g = self.group_for_window(x)
+        if g is not None:
+            return iter(g)
+        return iter(())
+
+    @property
+    def active_dock(self) -> WindowGroup | None:
+        if self._active_dock_id:
+            for g in self.iter_dock_groups():
+                if g.id == self._active_dock_id:
+                    return g
+        return None
+
+    @property
+    def active_main_group(self) -> WindowGroup | None:
+        "The active normal group, this is the owner of the active dock if a dock owned by a group has focus"
+        if 0 <= self._active_group_idx < len(self.groups):
+            return self.groups[self._active_group_idx]
+        return None
+
+    @property
+    def active_group(self) -> WindowGroup | None:
+        "The group that has focus, which may be a dock"
+        return self.active_dock or self.active_main_group
+
+    @property
+    def active_window(self) -> WindowType | None:
+        g = self.active_group
+        return None if g is None else self.id_map.get(g.active_window_id)
+
+    @property
+    def active_main_window(self) -> WindowType | None:
+        g = self.active_main_group
+        return None if g is None else self.id_map.get(g.active_window_id)
+
+    @property
+    def active_group_main(self) -> WindowType | None:
+        g = self.active_group
+        return None if g is None else self.id_map.get(g.main_window_id)
+
+    def set_active_window_group_for(self, x: WindowOrId, for_keep_focus: WindowType | None = None) -> None:
+        try:
+            q = self.id_map[x] if isinstance(x, int) else x
+        except KeyError:
+            return
+        if (group := self.group_for_window(q)) is not None:
+            self._set_active_group(group)
+            h = self.active_group_history
+            if for_keep_focus and len(h) > 2 and h[-2] == for_keep_focus.id and h[-1] != for_keep_focus.id:
+                h.pop()
+                h.pop()
+
+    def add_window(
+        self,
+        window: WindowType,
+        group_of: WindowOrId | None = None,
+        next_to: WindowOrId | None = None,
+        before: bool = False,
+        make_active: bool = True,
+        head_of_group: bool = False,
+        dock: DockSpec | None = None,
+        dock_owner: WindowGroup | None = None,
+        os_window_dock: bool = False,
+    ) -> WindowGroup:
+        """
+        Add a window. When dock is specified a new docked group is created, at
+        the edge of dock_owner if specified, otherwise at the edge of the OS
+        window if os_window_dock is True, otherwise at the edge of the tab.
+        """
+        if dock is not None and group_of is None:
+            if os_window_dock and not self.hosts_os_window_docks:
+                raise ValueError('Windows can only be docked to the OS window in the tab that has its docks')
+            if dock_owner is not None and (dock_owner.dock is not None or dock_owner not in self.groups):
+                raise ValueError('Windows can only be docked to normal window groups present in this tab')
+        self.all_windows.append(window)
+        self.id_map[window.id] = window
+        target_group: WindowGroup | None = None
+
+        if group_of is not None:
+            target_group = self.group_for_window(group_of)
+        if target_group is None and dock is not None:
+            if dock_owner is not None:
+                target_group = WindowGroup(dock, 'window')
+                dock_owner.docks.append(target_group)
+            elif os_window_dock:
+                target_group = WindowGroup(dock, 'os-window')
+                self.os_window_docks.append(target_group)
+            else:
+                target_group = WindowGroup(dock, 'tab')
+                self.tab_docks.append(target_group)
+            make_active = make_active and dock.focusable
+        if target_group is None and next_to is not None:
+            q = self.id_map[next_to] if isinstance(next_to, int) else next_to
+            pos = -1
+            for i, g in enumerate(self.groups):
+                if q in g:
+                    pos = i
+                    break
+            if pos > -1:
+                target_group = WindowGroup()
+                self.groups.insert(pos + (0 if before else 1), target_group)
+        if target_group is None:
+            target_group = WindowGroup()
+            if before:
+                self.groups.insert(0, target_group)
+            else:
+                self.groups.append(target_group)
+
+        old_active_window = self.active_window
+        target_group.add_window(window, head_of_group=head_of_group)
+        if make_active:
+            self._set_active_group(target_group, notify=False)
+        new_active_window = self.active_window
+        if new_active_window is not old_active_window:
+            self.notify_on_active_window_change(old_active_window, new_active_window)
+        return target_group
+
+    def remove_window(self, x: WindowOrId) -> None:
+        old_active_window = self.active_window
+        q = self.id_map[x] if isinstance(x, int) else x
+        try:
+            self.all_windows.remove(q)
+        except ValueError:
+            pass
+        self.id_map.pop(q.id, None)
+        group = self.group_for_window(q)
+        if group is not None:
+            group.remove_window(q)
+            if not group:
+                if group.dock is None:
+                    self._remove_main_group(group)
+                else:
+                    self._remove_dock_group(group)
+        new_active_window = self.active_window
+        if old_active_window is not new_active_window:
+            self.notify_on_active_window_change(old_active_window, new_active_window)
+
+    def _remove_dock_group(self, dock: WindowGroup) -> None:
+        for container in [self.tab_docks, self.orphaned_docks, self.os_window_docks] + [g.docks for g in self.groups]:
+            if dock in container:
+                container.remove(dock)
+                break
+        if dock.id == self._active_dock_id:
+            # focus returns to the normal group that was active
+            self._active_dock_id = 0
+
+    def _remove_main_group(self, group: WindowGroup) -> None:
+        i = self.groups.index(group)
+        del self.groups[i]
+        if group.docks:
+            # The windows in these docks are closed by the tab
+            if any(d.id == self._active_dock_id for d in group.docks):
+                self._active_dock_id = 0
+            self.orphaned_docks.extend(group.docks)
+            group.docks = []
+        if self.groups:
+            if self.active_group_idx == i:
+                if self._active_dock_id:
+                    # A tab dock has focus, so just pick a new active normal group
+                    self._active_group_idx = self._most_recent_main_group_idx()
+                else:
+                    self.make_previous_group_active(notify=False)
+            elif self.active_group_idx > i:
+                # The active group shifted down by one
+                self._active_group_idx -= 1
+            if (dock := self.active_dock) is not None and (owner := self.dock_owner(dock)) is not None:
+                # The active normal group must remain the owner of the active dock
+                self._active_group_idx = self.groups.index(owner)
+        else:
+            self._active_group_idx = -1
+
+    def active_window_in_nth_group(self, n: int, clamp: bool = False) -> WindowType | None:
+        if clamp:
+            n = max(0, min(n, self.num_groups - 1))
+        if 0 <= n < self.num_groups:
+            return self.id_map.get(self.groups[n].active_window_id)
+        return None
+
+    def active_window_in_group_id(self, group_id: int) -> WindowType | None:
+        if (g := self.group_for_id(group_id)) is not None:
+            return self.id_map.get(g.active_window_id)
+        return None
+
+    def activate_next_window_group(self, delta: int) -> None:
+        if self.groups:
+            self.set_active_group_idx(wrap_increment(self.active_group_idx, self.num_groups, delta))
+
+    def move_window_group(self, by: int | None = None, to_group: int | None = None) -> bool:
+        if self.active_group_idx < 0 or not self.groups or self._active_dock_id:
+            return False
+        target = -1
+        if by is not None:
+            target = wrap_increment(self.active_group_idx, self.num_groups, by)
+        if to_group is not None:
+            for i, group in enumerate(self.groups):
+                if group.id == to_group:
+                    target = i
+                    break
+        if target > -1:
+            if target == self.active_group_idx:
+                return False
+            self.groups[self.active_group_idx], self.groups[target] = self.groups[target], self.groups[self.active_group_idx]
+            self.set_active_group_idx(target)
+            return True
+        return False
+
+    def insert_window_group_next_to(self, target_group_id: int, after: bool) -> bool:
+        """Move the active window group immediately before or after target_group_id.
+
+        Unlike move_window_group (which swaps), this is a positional insert that
+        preserves the relative order of all other groups.
+        """
+        src_idx = self.active_group_idx
+        if src_idx < 0 or not self.groups or self._active_dock_id:
+            return False
+        target_idx = next((i for i, g in enumerate(self.groups) if g.id == target_group_id), -1)
+        if target_idx < 0 or src_idx == target_idx:
+            return False
+        group = self.groups.pop(src_idx)
+        # All indices above src shift down by one after the pop
+        if src_idx < target_idx:
+            target_idx -= 1
+        insert_pos = target_idx + (1 if after else 0)
+        self.groups.insert(insert_pos, group)
+        self.set_active_group_idx(insert_pos)
+        return True
+
+    def compute_needs_borders_map(self, draw_active_borders: bool) -> dict[int, bool]:
+        ag = self.active_group
+        return {gr.id: ((gr is ag and draw_active_borders) or gr.needs_attention) for gr in self.iter_all_groups()}
+
+    @property
+    def has_more_than_one_visible_group(self) -> bool:
+        ans = 0
+        for gr in self.iter_visible_groups():
+            ans += 1
+            if ans > 1:
+                return True
+        return False

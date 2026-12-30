@@ -5,3 +5,9 @@ BoxedOS/
 iso_build/
 slapinroot/lib/modules/
 BoxDModules.tar.gz
+*.tar.zst
+./slapinroot-large.tar.zst
+slapinroot/usr/share/icons
+icons.tar.zst
+BoxdStuff/Tape/tape/lib/
+slapinroot/usr/lib/libLLVM.so.23.1

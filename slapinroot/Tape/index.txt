@@ -1,0 +1,12 @@
+firefox [dep = big-shared-libs-firefox] > 161.0 | https://github.com/toxichemicals/BoxD-Packages/releases/download/firefox-1/firefox.tar.zst
+kitty > 1.0 | https://github.com/toxichemicals/BoxD-Packages/releases/download/tons-1/kitty.tar.zst
+openssh > 10.6 | https://github.com/toxichemicals/BoxD-Packages/releases/download/tons-1/openssh.tar.zst
+thunar > 1.0 | https://github.com/toxichemicals/BoxD-Packages/releases/download/tons-1/Thunar.tar.zst
+xfce4-settings > 1.0 | https://github.com/toxichemicals/BoxD-Packages/releases/download/tons-1/xfce4-settings.tar.zst
+xfce4 > 1.0 | https://github.com/toxichemicals/BoxD-Packages/releases/download/tons-1/Xfce4.tar.zst
+xterm > 1.0 | https://github.com/toxichemicals/BoxD-Packages/releases/download/tons-1/xterm.tar.zst
+doas > 1.0 | https://github.com/toxichemicals/BoxD-Packages/releases/download/doas-1.0/doas.tar.zst
+htop > 1.0 | https://github.com/toxichemicals/BoxD-Packages/releases/download/htop-1.0/htop.tar.zst
+big-shared-libs-firefox > 1.0 | https://github.com/toxichemicals/BoxD-Packages/releases/download/firefox-1/big-shared-libs-firefox.tar.zst
+alacritty > 1.0 | https://github.com/toxichemicals/BoxD-Packages/releases/download/alacritty-1/alacritty.tar.zst
+st > 1.0 | https://github.com/toxichemicals/BoxD-Packages/releases/download/st-1/st.tar.zst

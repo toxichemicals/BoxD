@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mime-type xmlns="http://www.freedesktop.org/standards/shared-mime-info" type="application/zip+x-modrinth-mrpack">
+  <!--Created automatically by update-mime-database. DO NOT EDIT!-->
+  <glob pattern="*.mrpack"/>
+  <sub-class-of type="application/zip"/>
+  <icon name="modrinth-app"/>
+  <comment>Modrinth Modpack</comment>
+</mime-type>

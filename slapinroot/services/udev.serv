@@ -1,0 +1,22 @@
+# BoxdOS udev Service
+shell=/bin/bash
+exec=[inline]
+runner=root
+autorestart=false
+enabled=true
+
+inline{
+export LD_LIBRARY_PATH="/usr/lib:/lib:${LD_LIBRARY_PATH:-}"
+mkdir -p /run/udev
+
+if [ -x /usr/bin/systemd-udevd ]; then
+    /usr/bin/systemd-udevd --daemon
+elif [ -x /usr/bin/udevd ]; then
+    /usr/bin/udevd --daemon
+fi
+
+if [ -x /usr/bin/udevadm ]; then
+    /usr/bin/udevadm trigger --action=add 2>/dev/null || /usr/bin/udevadm trigger 2>/dev/null || true
+    /usr/bin/udevadm settle --timeout=5 2>/dev/null || true
+fi
+}

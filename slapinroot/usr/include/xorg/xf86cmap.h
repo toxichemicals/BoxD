@@ -29,8 +29,8 @@
 #ifndef _XF86CMAP_H
 #define _XF86CMAP_H
 
-#include "xlibre_ptrtypes.h"
 #include "xf86str.h"
+#include "colormapst.h"
 
 #define CMAP_PALETTED_TRUECOLOR		0x0000001
 #define CMAP_RELOAD_ON_MODE_SWITCH	0x0000002

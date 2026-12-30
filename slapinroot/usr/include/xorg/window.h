@@ -47,12 +47,10 @@ SOFTWARE.
 #ifndef WINDOW_H
 #define WINDOW_H
 
-#include <X11/Xproto.h>
-
-#include "xlibre_ptrtypes.h"
 #include "misc.h"
-#include "regionstr.h"
+#include "region.h"
 #include "screenint.h"
+#include <X11/Xproto.h>
 
 #define TOTALLY_OBSCURED 0
 #define UNOBSCURED 1
@@ -68,10 +66,11 @@ SOFTWARE.
 #define NullWindow ((WindowPtr) 0)
 
 /* Forward declaration, we can't include input.h here */
+struct _DeviceIntRec;
 struct _Cursor;
 
 typedef struct _BackingStore *BackingStorePtr;
-typedef struct _Property *PropertyPtr;
+typedef struct _Window *WindowPtr;
 
 enum RootClipMode {
     ROOT_CLIP_NONE = 0, /**< resize the root window to 0x0 */
@@ -100,6 +99,21 @@ extern _X_EXPORT void RegisterRealChildHeadProc(RealChildHeadProc proc);
 
 extern _X_EXPORT WindowPtr RealChildHead(WindowPtr /*pWin */ );
 
+extern _X_EXPORT WindowPtr CreateWindow(Window /*wid */ ,
+                                        WindowPtr /*pParent */ ,
+                                        int /*x */ ,
+                                        int /*y */ ,
+                                        unsigned int /*w */ ,
+                                        unsigned int /*h */ ,
+                                        unsigned int /*bw */ ,
+                                        unsigned int /*class */ ,
+                                        Mask /*vmask */ ,
+                                        XID * /*vlist */ ,
+                                        int /*depth */ ,
+                                        ClientPtr /*client */ ,
+                                        VisualID /*visual */ ,
+                                        int * /*error */ );
+
 extern _X_EXPORT int DeleteWindow(void *pWin,
                                   XID wid);
 
@@ -117,17 +131,17 @@ extern _X_EXPORT int ChangeWindowAttributes(WindowPtr /*pWin */ ,
                                             ClientPtr /*client */ );
 
 extern _X_EXPORT int ChangeWindowDeviceCursor(WindowPtr /*pWin */ ,
-                                              DeviceIntPtr /*pDev */ ,
+                                              struct _DeviceIntRec * /*pDev */ ,
                                               struct _Cursor * /*pCursor */ );
 
 extern _X_EXPORT struct _Cursor *WindowGetDeviceCursor(WindowPtr /*pWin */ ,
-                                                       DeviceIntPtr
+                                                       struct _DeviceIntRec *
                                                        /*pDev */ );
 
 /* Quartz support on Mac OS X uses the HIToolbox
    framework whose GetWindowAttributes function conflicts here. */
 #ifdef __APPLE__
-#define GetWindowAttributes(w,c,x) Darwin_X_GetWindowAttributes((w),(c),(x))
+#define GetWindowAttributes(w,c,x) Darwin_X_GetWindowAttributes(w,c,x)
 extern void Darwin_X_GetWindowAttributes(
 #else
 extern _X_EXPORT void GetWindowAttributes(
@@ -191,6 +205,8 @@ extern _X_EXPORT WindowPtr FindWindowWithOptional(WindowPtr /*w */ );
 
 extern _X_EXPORT void CheckWindowOptionalNeed(WindowPtr /*w */ );
 
+extern _X_EXPORT Bool MakeWindowOptional(WindowPtr /*pWin */ );
+
 extern _X_EXPORT WindowPtr MoveWindowInStack(WindowPtr /*pWin */ ,
                                              WindowPtr /*pNextSib */ );
 
@@ -212,6 +228,8 @@ extern _X_EXPORT RegionPtr CreateBoundingShape(WindowPtr /* pWin */ );
 extern _X_EXPORT RegionPtr CreateClipShape(WindowPtr /* pWin */ );
 
 extern _X_EXPORT void SetRootClip(ScreenPtr pScreen, int enable);
+extern _X_EXPORT void PrintWindowTree(void);
+extern _X_EXPORT void PrintPassiveGrabs(void);
 
 extern _X_EXPORT VisualPtr WindowGetVisual(WindowPtr /*pWin*/);
 #endif                          /* WINDOW_H */
