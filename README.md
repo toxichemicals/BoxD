@@ -27,7 +27,8 @@ BoxD Linux is a new Linux distro featuring a base chain of it's own tools.
 You shouldn't. Goofy-goober.
 
 # Build
-* ./setup.sh will handle literally the entire process of downloading & running.. provided you have the depedencies installed. It fetches tape-utils at build time for tape and tapepack; set `TAPE_UTILS_REF` to build against a different branch or tag.
+* `./run.sh` launches the full build in QEMU; use `./scripts/setup.sh` to choose QEMU or ISO. The setup script fetches BoxD-init for `boxd` and `box`, and tape-utils for tape and tapepack. Set `BOXD_INIT_REF` or `TAPE_UTILS_REF` to select their branch or tag. Shared libraries are compiled from package sources inside a temporary bootstrap chroot, so the host does not need to be Arch.
+* Runtime libraries are inventoried in `scripts/SharedLibs/sources.txt` and built from their Arch/XLibre package recipes or direct upstream source repositories during setup.
 # Storage Warning
 I recommend you have a very fast SSD and a boatload of storage, because this project after everything is compiled and stuffed together, is really large because of redundancies that I have to fix in the future. Folder size can get to 20gb+ --t0x1ch3m1cals
 # TO-DO: Dependencies

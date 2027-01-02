@@ -1,27 +1,44 @@
 #!/bin/bash
 set -e
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 TAPE_UTILS_REPO="${TAPE_UTILS_REPO:-https://github.com/toxichemicals/tape-utils.git}"
 TAPE_UTILS_REF="${TAPE_UTILS_REF:-main}"
 TAPE_UTILS_DIR="${TAPE_UTILS_DIR:-}"
+BOXD_INIT_REPO="${BOXD_INIT_REPO:-https://github.com/toxichemicals/BoxD-init.git}"
+BOXD_INIT_REF="${BOXD_INIT_REF:-main}"
+BOXD_INIT_DIR="${BOXD_INIT_DIR:-}"
 OWN_TAPE_UTILS_DIR=false
+OWN_BOXD_INIT_DIR=false
 if [ -z "$TAPE_UTILS_DIR" ]; then
     TAPE_UTILS_DIR="$(mktemp -d)"
     OWN_TAPE_UTILS_DIR=true
 fi
+if [ -z "$BOXD_INIT_DIR" ]; then
+    BOXD_INIT_DIR="$(mktemp -d)"
+    OWN_BOXD_INIT_DIR=true
+fi
 cleanup_tape_utils() {
     if [ "$OWN_TAPE_UTILS_DIR" = true ]; then rm -rf "$TAPE_UTILS_DIR"; fi
 }
-trap cleanup_tape_utils EXIT
+cleanup_boxd_init() {
+    if [ "$OWN_BOXD_INIT_DIR" = true ]; then rm -rf "$BOXD_INIT_DIR"; fi
+}
+trap 'cleanup_tape_utils; cleanup_boxd_init' EXIT
 if [ -d "$TAPE_UTILS_DIR/.git" ]; then
     git -C "$TAPE_UTILS_DIR" fetch --depth 1 origin "$TAPE_UTILS_REF"
     git -C "$TAPE_UTILS_DIR" checkout --detach FETCH_HEAD
 else
     git clone --depth 1 --branch "$TAPE_UTILS_REF" "$TAPE_UTILS_REPO" "$TAPE_UTILS_DIR"
 fi
+if [ -d "$BOXD_INIT_DIR/.git" ]; then
+    git -C "$BOXD_INIT_DIR" fetch --depth 1 origin "$BOXD_INIT_REF"
+    git -C "$BOXD_INIT_DIR" checkout --detach FETCH_HEAD
+else
+    git clone --depth 1 --branch "$BOXD_INIT_REF" "$BOXD_INIT_REPO" "$BOXD_INIT_DIR"
+fi
 
-# Existing setup continues below. Use SCRIPT_DIR for repo-relative operations.
+# Run all project-relative build steps from the repository root.
 cd "$SCRIPT_DIR"
 
 echo "[!] Warning, if you have not installed the kernel modules before, the download may take a while (~3 gb). This script will then continue to then compile the OS."
@@ -125,8 +142,8 @@ fi
 
 echo "[+] Building BoxD components..."
 cd BoxdStuff/BoxD
-gcc -static boxd.c -o boxd -lpthread
-crystal build --release box.cr -o box
+gcc -static "$BOXD_INIT_DIR/boxd.c" -o boxd -lpthread
+crystal build --release "$BOXD_INIT_DIR/box.cr" -o box
 cd ../NetworkD
 crystal build --release networkd.cr -o networkd
 cd "$TAPE_UTILS_DIR"
@@ -144,6 +161,34 @@ cp "$TAPE_UTILS_DIR/builds/tape" slapinroot/bin/tape
 cp "$TAPE_UTILS_DIR/builds/tapepack" slapinroot/bin/tapepack
 chmod +x slapinroot/bin/tape slapinroot/bin/tapepack
 
+echo "[+] Building shared libraries from Arch and XLibre package sources..."
+SHARED_LIBS_DIR="$SCRIPT_DIR/scripts/SharedLibs"
+(
+    cd "$SHARED_LIBS_DIR"
+    "$TAPE_UTILS_DIR/builds/tapepack"
+)
+SHARED_LIBS_PACKAGE="$SHARED_LIBS_DIR/boxd-shared-libs.tar.zst"
+SHARED_LIBS_STAGE="$(mktemp -d)"
+trap 'rm -rf "$SHARED_LIBS_STAGE"; cleanup_tape_utils; cleanup_boxd_init' EXIT
+tar --zstd -xf "$SHARED_LIBS_PACKAGE" -C "$SHARED_LIBS_STAGE"
+echo "[+] Replacing old shared-library files with source-built package outputs..."
+if [ ! -f "$SHARED_LIBS_STAGE/remove-old-paths.txt" ]; then
+    echo "[!] Shared-library package is missing remove-old-paths.txt" >&2
+    exit 1
+fi
+while IFS= read -r old_library; do
+    [ -n "$old_library" ] || continue
+    case "$old_library" in
+        /*) relative_library="${old_library#/}" ;;
+        *) echo "[!] Invalid shared-library path in remove list: $old_library" >&2; exit 1 ;;
+    esac
+    case "/$relative_library/" in
+        */../*|*//*) echo "[!] Unsafe shared-library path in remove list: $old_library" >&2; exit 1 ;;
+    esac
+    rm -f -- "slapinroot/$relative_library"
+done < "$SHARED_LIBS_STAGE/remove-old-paths.txt"
+tar --zstd -xf "$SHARED_LIBS_STAGE/rootfs-libs.tar.zst" -C slapinroot
+rm -rf "$SHARED_LIBS_STAGE"
 
 if [ -d "neededboot" ]; then
     cp -r neededboot/. slapinroot/

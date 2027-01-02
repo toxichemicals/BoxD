@@ -19,7 +19,7 @@ if [ ! -f "$KERNEL_SRC" ]; then
 fi
 
 if [ ! -f "$INITRAMFS_SRC" ]; then
-    echo "[!] Error: Initramfs not found at $INITRAMFS_SRC. Run build.sh first!"
+    echo "[!] Error: Initramfs not found at $INITRAMFS_SRC. Run ./scripts/setup.sh and select ISO mode first!"
     exit 1
 fi
 

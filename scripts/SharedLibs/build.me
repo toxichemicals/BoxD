@@ -1,0 +1,14 @@
+name=boxd-shared-libs
+exec=inline
+final=dist
+dep-on-command=python3 tar zstd git sudo curl
+additional-files-to-transfer=build-libraries.py
+additional-files-to-transfer=sources.txt
+inscript {
+  set -e
+  if [ "${TAPEPACK_DEPLOY:-0}" = 1 ]; then
+    python3 build-libraries.py --remote-arch
+  else
+    ./build-in-chroot.sh
+  fi
+}

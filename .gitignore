@@ -11,3 +11,6 @@ slapinroot/usr/share/icons
 icons.tar.zst
 BoxdStuff/Tape/tape/lib/
 slapinroot/usr/lib/libLLVM.so.23.1
+
+/scripts/SharedLibs/dist/
+/scripts/SharedLibs/work/
