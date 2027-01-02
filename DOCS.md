@@ -19,12 +19,11 @@ TAPE_UTILS_DIR=/path/to/tape-utils ./scripts/setup.sh
 To select the BoxD init and control utility source:
 
 ```sh
-BOXD_INIT_REF=main ./scripts/setup.sh
 BOXD_INIT_REPO=https://github.com/toxichemicals/BoxD-init.git ./scripts/setup.sh
 BOXD_INIT_DIR=/path/to/BoxD-init ./scripts/setup.sh
 ```
 
-`BOXD_INIT_DIR` uses an existing checkout and updates it to the requested ref. `BOXD_INIT_REPO` changes the remote; `BOXD_INIT_REF` selects its branch or tag. The defaults use the `main` branch of `https://github.com/toxichemicals/BoxD-init.git` in a temporary checkout.
+Setup clones the default branch advertised by `BOXD_INIT_REPO`. `BOXD_INIT_REPO` changes the remote. `BOXD_INIT_DIR` uses an existing checkout and updates it to that remote's default branch. BoxD-init does not have a branch or tag override in the BoxD setup script.
 
 ## BoxD components
 

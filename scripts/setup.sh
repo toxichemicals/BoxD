@@ -6,7 +6,6 @@ TAPE_UTILS_REPO="${TAPE_UTILS_REPO:-https://github.com/toxichemicals/tape-utils.
 TAPE_UTILS_REF="${TAPE_UTILS_REF:-main}"
 TAPE_UTILS_DIR="${TAPE_UTILS_DIR:-}"
 BOXD_INIT_REPO="${BOXD_INIT_REPO:-https://github.com/toxichemicals/BoxD-init.git}"
-BOXD_INIT_REF="${BOXD_INIT_REF:-main}"
 BOXD_INIT_DIR="${BOXD_INIT_DIR:-}"
 OWN_TAPE_UTILS_DIR=false
 OWN_BOXD_INIT_DIR=false
@@ -32,10 +31,11 @@ else
     git clone --depth 1 --branch "$TAPE_UTILS_REF" "$TAPE_UTILS_REPO" "$TAPE_UTILS_DIR"
 fi
 if [ -d "$BOXD_INIT_DIR/.git" ]; then
-    git -C "$BOXD_INIT_DIR" fetch --depth 1 origin "$BOXD_INIT_REF"
-    git -C "$BOXD_INIT_DIR" checkout --detach FETCH_HEAD
+    git -C "$BOXD_INIT_DIR" fetch --depth 1 origin
+    git -C "$BOXD_INIT_DIR" remote set-head origin --auto
+    git -C "$BOXD_INIT_DIR" checkout --detach refs/remotes/origin/HEAD
 else
-    git clone --depth 1 --branch "$BOXD_INIT_REF" "$BOXD_INIT_REPO" "$BOXD_INIT_DIR"
+    git clone --depth 1 "$BOXD_INIT_REPO" "$BOXD_INIT_DIR"
 fi
 
 # Run all project-relative build steps from the repository root.
